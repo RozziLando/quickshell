@@ -265,6 +265,7 @@ SubPage {
         visible: page.screenLevel
         sizeFactor: page.sizeFactor
         icon: "sun"
+        iconClickable: false
         value: Brightness.displayLevel
         onMoved: v => Brightness.setDisplay(v)
     }
@@ -273,6 +274,7 @@ SubPage {
         visible: page.keyboardLevel
         sizeFactor: page.sizeFactor
         icon: "keyboard"
+        iconClickable: false
         value: Brightness.keyboardLevel
         onMoved: v => Brightness.setKeyboard(v)
     }

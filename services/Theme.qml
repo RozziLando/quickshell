@@ -37,7 +37,7 @@ Singleton {
     readonly property real edgeGapBase: Math.max(0, Math.min(30, Number(data.edgeGap)))
     readonly property int edgeGap: s(edgeGapBase)
     readonly property bool controlCenter: data.controlCenter !== false
-    readonly property bool hoverControl: data.hoverControl === true
+    readonly property bool hoverControl: data.hoverControl !== false
     readonly property bool hyprRounding: data.hyprRounding === true
     readonly property bool hyprGaps: data.hyprGaps === true
     readonly property string barPosition: ["top", "bottom", "left", "right"].indexOf(data.barPosition) >= 0
@@ -227,7 +227,7 @@ Singleton {
             property bool networkMonitor: true
             property bool backgroundApps: true
             property bool powerMode: true
-            property bool hoverControl: false
+            property bool hoverControl: true
             property bool showEmptyWorkspaces: true
             property bool displayOnDesktop: true
             property string layout: "bar"

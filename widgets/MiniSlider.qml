@@ -11,6 +11,7 @@ Item {
     property bool muted: false
     property string icon: "volume"
     property bool showPercent: true
+    property bool iconClickable: true
 
     signal moved(real value)
     signal iconClicked()
@@ -35,7 +36,8 @@ Item {
     height: u(22)
 
     function setFromX(x) {
-        dragValue = Math.max(0, Math.min(1, x / track.width))
+        var knob = track.height
+        dragValue = Math.max(0, Math.min(1, (x - knob / 2) / Math.max(1, track.width - knob)))
         if (!throttle.running) throttle.start()
     }
 
@@ -55,7 +57,7 @@ Item {
             id: fill
             height: parent.height
             radius: Theme.round(height)
-            width: root.animValue <= 0.001 ? 0 : Math.max(height, root.animValue * track.width)
+            width: root.animValue <= 0.001 ? 0 : height + root.animValue * (track.width - height)
             color: root.muted ? Theme.textDisabled : Theme.accent
         }
 
@@ -107,6 +109,8 @@ Item {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: root.u(26)
+            enabled: root.iconClickable
+            visible: enabled
             onClicked: root.iconClicked()
         }
     }

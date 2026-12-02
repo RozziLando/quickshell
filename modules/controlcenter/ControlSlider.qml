@@ -40,7 +40,8 @@ Card {
     opacity: available ? 1 : 0.4
 
     function setFromX(x) {
-        dragValue = Math.max(0, Math.min(1, x / track.width))
+        var knob = track.height
+        dragValue = Math.max(0, Math.min(1, (x - knob / 2) / Math.max(1, track.width - knob)))
         if (!throttle.running) throttle.start()
     }
 
@@ -113,7 +114,7 @@ Card {
             id: fill
             height: parent.height
             radius: Theme.round(height)
-            width: root.animValue <= 0.001 ? 0 : Math.max(height, root.animValue * track.width)
+            width: root.animValue <= 0.001 ? 0 : height + root.animValue * (track.width - height)
             color: root.muted ? Theme.textDisabled : Theme.accent
         }
 

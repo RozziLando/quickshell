@@ -106,6 +106,7 @@ Item {
         height: root.sliderH
         sizeFactor: root.sizeFactor
         showPercent: false
+        iconClickable: root.kind === "volume"
 
         icon: root.kind === "volume" ? "volume"
               : root.kind === "display" ? "sun" : "keyboard"
