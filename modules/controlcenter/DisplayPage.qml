@@ -10,7 +10,7 @@ SubPage {
 
     title: "Display"
 
-    readonly property bool busy: pendingRevert !== null
+    readonly property bool busy: pendingRevert !== null || screenSlider.dragging || keyboardSlider.dragging
 
     property var monitors: []
 
@@ -249,6 +249,32 @@ SubPage {
                 }
             }
         }
+    }
+
+    property bool showLevels: false
+    readonly property bool screenLevel: showLevels && Brightness.displayAvailable
+    readonly property bool keyboardLevel: showLevels && Controls.hasKeyboardLight
+
+    SectionTitle {
+        visible: page.screenLevel || page.keyboardLevel
+        sizeFactor: page.sizeFactor
+        text: "Brightness"
+    }
+    MiniSlider {
+        id: screenSlider
+        visible: page.screenLevel
+        sizeFactor: page.sizeFactor
+        icon: "sun"
+        value: Brightness.displayLevel
+        onMoved: v => Brightness.setDisplay(v)
+    }
+    MiniSlider {
+        id: keyboardSlider
+        visible: page.keyboardLevel
+        sizeFactor: page.sizeFactor
+        icon: "keyboard"
+        value: Brightness.keyboardLevel
+        onMoved: v => Brightness.setKeyboard(v)
     }
 
     SectionTitle {

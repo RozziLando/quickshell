@@ -227,7 +227,7 @@ Singleton {
     Component.onCompleted: refresh()
 
     Timer {
-        interval: 1000
+        interval: 250
         repeat: true
         running: root.displayPath !== "" || root.keyboardPath !== ""
         onTriggered: {

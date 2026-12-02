@@ -22,10 +22,17 @@ Card {
 
     property bool dragging: false
     property real dragValue: 0
-    readonly property real shownValue: Math.max(0, Math.min(1, dragging ? dragValue : value))
+    property bool settling: false
+    readonly property real shownValue: Math.max(0, Math.min(1, dragging || settling ? dragValue : value))
+    onValueChanged: if (settling && Math.abs(value - dragValue) < 0.02) settling = false
+    Timer {
+        id: settle
+        interval: 600
+        onTriggered: root.settling = false
+    }
     property real animValue: shownValue
     Behavior on animValue {
-        enabled: !root.dragging && root.visible
+        enabled: !root.dragging && !root.settling && root.visible
         NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
     }
 
@@ -132,6 +139,8 @@ Card {
             onReleased: {
                 throttle.stop()
                 root.moved(root.dragValue)
+                root.settling = true
+                settle.restart()
                 root.dragging = false
             }
             onCanceled: {

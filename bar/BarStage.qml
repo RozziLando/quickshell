@@ -875,7 +875,7 @@ PanelWindow {
             id: displayPanel
             island: panel
             ownerId: "display"
-            page: Component { DisplayPage {} }
+            page: Component { DisplayPage { showLevels: true } }
         }
         ControlCenter {
             id: controlCenter
