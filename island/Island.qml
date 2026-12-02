@@ -326,9 +326,9 @@ PanelWindow {
         layer.effect: SoftGlow {}
 
         IslandShape {
-            x: pill.x
-            y: pill.y - 2
-            width: pill.width
+            x: Math.round(pill.x)
+            y: Math.round(pill.y) - 2
+            width: Math.round(pill.x + pill.width) - Math.round(pill.x)
             height: pill.height + 2
             outline: !Theme.shadowEnabled && !Theme.glass
             layer.enabled: Theme.glass && visible

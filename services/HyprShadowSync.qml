@@ -36,6 +36,13 @@ Item {
 
     Process { id: applyProc }
 
+    Process {
+        id: lockRestore
+        command: Hyprland.usingLua
+            ? ["hyprctl", "eval", "hl.config({ misc = { allow_session_lock_restore = true } })"]
+            : ["hyprctl", "keyword", "misc:allow_session_lock_restore", "1"]
+    }
+
     function layoutCommand() {
         if (Hyprland.usingLua) {
             var parts = []
@@ -107,6 +114,7 @@ Item {
     onShadowOnChanged: applyLater.restart()
     onDarkChanged: applyLater.restart()
     Component.onCompleted: {
+        lockRestore.running = true
         applyLater.restart()
         layoutLater.restart()
         glassLater.restart()
@@ -116,6 +124,7 @@ Item {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name === "configreloaded") {
+                if (!lockRestore.running) lockRestore.running = true
                 applyLater.restart()
                 layoutLater.restart()
                 glassLater.restart()

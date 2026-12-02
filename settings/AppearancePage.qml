@@ -235,11 +235,11 @@ SettingsPage {
 
     Row {
         width: parent.width
-        spacing: SettingsUi.u(6)
+        spacing: Math.round(SettingsUi.u(6))
 
         ChoiceCard {
             id: islandCard
-            width: (parent.width - SettingsUi.u(6)) / 2
+            width: Math.floor((parent.width - SettingsUi.u(6)) / 2)
             title: "Island"
             current: !Theme.barMode
             onClicked: Settings.set("layout", "island")
@@ -252,7 +252,7 @@ SettingsPage {
 
         ChoiceCard {
             id: barCard
-            width: (parent.width - SettingsUi.u(6)) / 2
+            width: Math.floor((parent.width - SettingsUi.u(6)) / 2)
             title: "Bar"
             current: Theme.barMode
             onClicked: Settings.set("layout", "bar")
@@ -273,7 +273,7 @@ SettingsPage {
     Row {
         visible: !Theme.barMode
         width: parent.width
-        spacing: SettingsUi.u(6)
+        spacing: Math.round(SettingsUi.u(6))
 
         Repeater {
             model: [
@@ -286,7 +286,7 @@ SettingsPage {
                 required property var modelData
                 readonly property bool current: (Theme.floatingIsland ? "floating" : "attached") === modelData.value
 
-                width: (parent.width - SettingsUi.u(6)) / 2
+                width: Math.floor((parent.width - SettingsUi.u(6)) / 2)
                 height: preview.height + caption.implicitHeight + 3 * SettingsUi.u(12)
                 radius: SettingsUi.radius
                 color: styleArea.containsMouse && !current ? Theme.surface : Theme.card
@@ -296,9 +296,9 @@ SettingsPage {
 
                 Rectangle {
                     id: preview
-                    x: SettingsUi.u(12)
-                    y: SettingsUi.u(12)
-                    width: parent.width - 2 * SettingsUi.u(12)
+                    x: Math.round(SettingsUi.u(12))
+                    y: Math.round(SettingsUi.u(12))
+                    width: Math.round(parent.width) - 2 * Math.round(SettingsUi.u(12))
                     height: SettingsUi.u(64)
                     radius: SettingsUi.radius
                     color: Theme.track

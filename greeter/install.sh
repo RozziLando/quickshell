@@ -8,6 +8,7 @@ SESSION_BIN=/usr/local/bin/quickshell-hyprland-session
 GREETER_BIN=/usr/local/bin/quickshell-greeter
 DRY=0
 YES=0
+MODE=""
 USER_NAME=""
 WALLPAPER=""
 
@@ -22,6 +23,8 @@ usage() {
         "(sddm, gdm, lightdm, ly...) and enables greetd: the login screen is" \
         "used from the next boot." \
         "" \
+        "  --remove      remove it and bring back the previous login (display manager or tty)" \
+        "  --enable      install it even if \"loginScreen\" is false in theme.json" \
         "  --user NAME   user shown on the login screen (default: the one running sudo)" \
         "  --dry-run     print what would be done, change nothing" \
         "  -y, --yes     do not ask for confirmation" \
@@ -36,6 +39,8 @@ while [ $# -gt 0 ]; do
         --user=*) USER_NAME=${1#--user=} ;;
         --dry-run) DRY=1 ;;
         -y|--yes) YES=1 ;;
+        --remove) MODE=remove ;;
+        --enable) MODE=install ;;
         -h|--help) usage; exit 0 ;;
         -*) echo "Unknown option: $1 (see --help)"; exit 1 ;;
         *) WALLPAPER=$1 ;;
@@ -50,6 +55,8 @@ if [ "$PREVIEW" = 0 ] && [ "$DRY" = 0 ] && [ "$(id -u)" -ne 0 ]; then
     set --
     [ -n "$USER_NAME" ] && set -- "$@" --user "$USER_NAME"
     [ "$YES" = 1 ] && set -- "$@" -y
+    [ "$MODE" = remove ] && set -- "$@" --remove
+    [ "$MODE" = install ] && set -- "$@" --enable
     [ -n "$WALLPAPER" ] && set -- "$@" "$WALLPAPER"
     exec sudo sh "$0" "$@"
 fi
@@ -99,8 +106,10 @@ fi
 [ -n "$WALLPAPER" ] || WALLPAPER=$(cat "$USER_HOME/.local/state/quickshell-wallpaper" 2>/dev/null) || true
 
 if command -v start-hyprland >/dev/null 2>&1; then HYPR=start-hyprland; else HYPR=Hyprland; fi
-AUTOLOGIN=0
-grep -Eq '"loginScreen"[[:space:]]*:[[:space:]]*false' "$SRC/theme.json" 2>/dev/null && AUTOLOGIN=1
+if [ -z "$MODE" ]; then
+    MODE=install
+    grep -Eq '"loginScreen"[[:space:]]*:[[:space:]]*false' "$SRC/theme.json" 2>/dev/null && MODE=remove
+fi
 
 if [ "$PREVIEW" = 1 ]; then
     say "Preview in $DEST"
@@ -111,6 +120,76 @@ if [ "$PREVIEW" = 1 ]; then
     sh "$SRC/greeter/sync.sh" "$DEST" "$WALLPAPER"
     chmod -R a+rX "$DEST"
     info "qs -p $DEST"
+    exit 0
+fi
+
+if [ "$MODE" = remove ]; then
+    say "Removing the Quickshell login screen"
+    if ! grep -qsE "$GREETER_BIN|quickshell -p" /etc/greetd/config.toml; then
+        info "it is not installed: your current login stays as it is"
+        exit 0
+    fi
+    PREV=$(cat "$DEST/previous-display-manager" 2>/dev/null || true)
+    TARGET=$(cat "$DEST/previous-target" 2>/dev/null || true)
+    BACKUP=$(ls -t /etc/greetd/config.toml.bak-* 2>/dev/null | head -n 1 || true)
+    OLD_GREETD=0
+    if [ "$PREV" = greetd ]; then
+        PREV=""
+        [ -n "$BACKUP" ] && ! grep -qsE "$GREETER_BIN|quickshell" "$BACKUP" && OLD_GREETD=1
+    fi
+    if [ -n "$PREV" ] && ! systemctl cat "$PREV.service" >/dev/null 2>&1; then
+        warn "$PREV was the previous login manager but it is no longer installed"
+        PREV=""
+    fi
+    if [ "$OLD_GREETD" = 1 ]; then info "back to:        greetd with its previous configuration"
+    elif [ -n "$PREV" ]; then info "back to:        $PREV"
+    else info "back to:        text login on tty1"
+    fi
+    OVR=/etc/systemd/system/getty@tty1.service.d/override.conf
+    AUTO_FILE=""
+    if [ "$OLD_GREETD" = 0 ] && [ -z "$PREV" ]; then
+        if grep -qs -- '--autologin' "$OVR"; then AUTO_FILE="$OVR"
+        elif grep -qs -- '--autologin' "$OVR.disabled-quickshell"; then AUTO_FILE="$OVR.disabled-quickshell"
+        fi
+    fi
+    if [ "$YES" = 0 ] && [ "$DRY" = 0 ] && [ -t 0 ]; then
+        printf '    Continue? [Y/n] '
+        read -r answer
+        case "$answer" in [nN]*) echo "    Nothing changed."; exit 0 ;; esac
+    fi
+    if [ -n "$AUTO_FILE" ]; then
+        KEEP_AUTO=true
+        if [ "$YES" = 0 ] && [ "$DRY" = 0 ] && [ -t 0 ]; then
+            printf '    Before, tty1 logged in automatically. Bring the automatic login back? [Y/n] '
+            read -r answer
+            case "$answer" in [nN]*) KEEP_AUTO=false ;; esac
+        fi
+        if [ "$KEEP_AUTO" = true ] && [ "$AUTO_FILE" != "$OVR" ]; then
+            run mv "$AUTO_FILE" "$OVR"
+            run systemctl daemon-reload
+        elif [ "$KEEP_AUTO" = false ] && [ "$AUTO_FILE" = "$OVR" ]; then
+            run mv "$OVR" "$OVR.disabled-quickshell"
+            run systemctl daemon-reload
+        fi
+        if [ "$KEEP_AUTO" = true ]; then info "automatic login on tty1: on"
+        else info "automatic login on tty1: off (kept in $OVR.disabled-quickshell)"
+        fi
+    fi
+    if [ "$OLD_GREETD" = 1 ]; then
+        run cp "$BACKUP" /etc/greetd/config.toml
+    else
+        run systemctl disable greetd.service || warn "could not disable greetd"
+        if [ -n "$PREV" ]; then
+            run systemctl enable --force "$PREV.service" || warn "could not enable $PREV"
+        else
+            run systemctl enable getty@tty1.service || warn "could not enable getty@tty1"
+        fi
+    fi
+    [ -n "$TARGET" ] && run systemctl set-default "$TARGET"
+    run rm -f "$SESSION_BIN" "$GREETER_BIN"
+    run rm -rf "$DEST"
+    say "Done: the previous login is used from the next boot."
+    info "The running session is not touched. To install it again: sudo greeter/install.sh --enable"
     exit 0
 fi
 
@@ -137,7 +216,6 @@ info "distribution:   $DISTRO"
 info "user:           $USER_NAME"
 info "session:        $HYPR"
 info "wallpaper:      ${WALLPAPER:-none found}"
-info "login screen:   $( [ "$AUTOLOGIN" = 1 ] && echo 'automatic login ("loginScreen": false)' || echo 'password ("loginScreen": true)')"
 info "disabled:       ${OTHER_DMS:-no other display manager}"
 if [ "$YES" = 0 ] && [ "$DRY" = 0 ] && [ -t 0 ]; then
     printf '    Continue? [Y/n] '
@@ -188,7 +266,7 @@ say "Login screen files"
 run mkdir -p "$DEST"
 write "$SESSION_BIN" <<EOF
 #!/bin/sh
-printf '\033[2J\033[H\033[?25l'
+printf '\033[2J\033[3J\033[H\033[?25l'
 exec $HYPR >/dev/null 2>&1
 EOF
 run chmod 755 "$SESSION_BIN"
@@ -197,23 +275,26 @@ write "$GREETER_BIN" <<EOF
 export XDG_CACHE_HOME=/tmp/greeter-cache XDG_STATE_HOME=/tmp/greeter-state
 mkdir -p "\$XDG_CACHE_HOME" "\$XDG_STATE_HOME"
 export QS_GREETER_READY="\$XDG_STATE_HOME/ready"
+blank() { printf '\033[2J\033[3J\033[H\033[?25l'; }
+blank
 try=0
 while [ "\$try" -lt 3 ]; do
     try=\$((try + 1))
     rm -f "\$QS_GREETER_READY"
     i=0
     while [ "\$i" -lt 50 ] && ! ls /dev/dri/card* >/dev/null 2>&1; do sleep 0.2; i=\$((i + 1)); done
-    cage -s -d -- quickshell -p "$DEST" &
+    cage -s -d -- quickshell -p "$DEST" >"\$XDG_STATE_HOME/greeter.log" 2>&1 &
     pid=\$!
     i=0
     while [ "\$i" -lt 100 ] && [ ! -e "\$QS_GREETER_READY" ] && kill -0 "\$pid" 2>/dev/null; do sleep 0.2; i=\$((i + 1)); done
     if [ -e "\$QS_GREETER_READY" ]; then
-        wait "\$pid" && exit 0
+        wait "\$pid" && { blank; exit 0; }
     else
         kill "\$pid" 2>/dev/null; sleep 1; kill -9 "\$pid" 2>/dev/null; wait "\$pid" 2>/dev/null
     fi
     sleep 1
 done
+printf '\033[2J\033[H\033[?25h'
 command -v agreety >/dev/null 2>&1 && exec agreety --cmd "$SESSION_BIN"
 exit 1
 EOF
@@ -224,7 +305,10 @@ run chown -R "$USER_NAME" "$DEST"
 run chown root:root "$DEST/greeter.json"
 run chmod 644 "$DEST/greeter.json"
 run chmod -R a+rX "$DEST"
-[ -n "$PREV_DM" ] && [ "$PREV_DM" != greetd ] && printf '%s\n' "$PREV_DM" | write "$DEST/previous-display-manager"
+if ! grep -qsE "$GREETER_BIN|quickshell -p" /etc/greetd/config.toml; then
+    [ -n "$PREV_DM" ] && printf '%s\n' "$PREV_DM" | write "$DEST/previous-display-manager"
+    systemctl get-default 2>/dev/null | write "$DEST/previous-target"
+fi
 info "files in $DEST (kept up to date by the shell, see greeter/sync.sh)"
 if [ "$DRY" = 0 ] && ! runuser -u "$GREETER_USER" -- test -r "$DEST/shell.qml" 2>/dev/null; then
     warn "the user $GREETER_USER cannot read $DEST: the login screen would not start"
@@ -241,9 +325,6 @@ fi
     printf '[default_session]\n'
     printf 'command = "%s"\n' "$GREETER_BIN"
     printf 'user = "%s"\n' "$GREETER_USER"
-    if [ "$AUTOLOGIN" = 1 ]; then
-        printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$SESSION_BIN" "$USER_NAME"
-    fi
 } | write /etc/greetd/config.toml
 
 if command -v restorecon >/dev/null 2>&1; then
@@ -260,17 +341,8 @@ run systemctl set-default graphical.target
 info "greetd enabled, graphical boot"
 
 if [ -f /etc/systemd/system/getty@tty1.service.d/override.conf ] && grep -q -- '--autologin' /etc/systemd/system/getty@tty1.service.d/override.conf; then
-    warn "tty1 has an automatic login (getty@tty1 override): greetd takes tty1, so it is no longer used."
-    if [ "$AUTOLOGIN" = 1 ]; then
-        info "automatic login is now done by greetd (\"loginScreen\": false)"
-    else
-        warn "To log in without a password use \"loginScreen\": false in theme.json and run this script again."
-    fi
+    warn "tty1 has an automatic login (getty@tty1 override): greetd takes tty1, so it is not used while the login screen is on."
 fi
 
 say "Done: the login screen starts at the next boot."
-if [ -n "$PREV_DM" ] && [ "$PREV_DM" != greetd ]; then
-    info "To go back: sudo systemctl disable greetd && sudo systemctl enable $PREV_DM"
-else
-    info "To go back: sudo systemctl disable greetd"
-fi
+info "To go back to the previous login: sudo greeter/install.sh --remove"

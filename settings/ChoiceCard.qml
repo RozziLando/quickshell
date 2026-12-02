@@ -21,9 +21,9 @@ Rectangle {
 
     Rectangle {
         id: previewBox
-        x: SettingsUi.u(12)
-        y: SettingsUi.u(12)
-        width: parent.width - 2 * SettingsUi.u(12)
+        x: Math.round(SettingsUi.u(12))
+        y: Math.round(SettingsUi.u(12))
+        width: Math.round(parent.width) - 2 * Math.round(SettingsUi.u(12))
         height: card.previewHeight
         radius: SettingsUi.radius
         color: Theme.track

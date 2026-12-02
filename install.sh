@@ -308,7 +308,7 @@ if grep -qs quickshell /etc/greetd/config.toml; then
         sh "$SRC/greeter/install.sh" $( [ "$YES" = 1 ] && echo -y ) || warn "login screen: something went wrong (see above)"
     fi
 elif [ "$(ask_yn "Use the Quickshell login screen (installs greetd and cage, replaces the current login manager)?" false)" = true ]; then
-    sh "$SRC/greeter/install.sh" $( [ "$YES" = 1 ] && echo -y ) || warn "login screen: something went wrong (see above)"
+    sh "$SRC/greeter/install.sh" --enable $( [ "$YES" = 1 ] && echo -y ) || warn "login screen: something went wrong (see above)"
 else
     info "skipped: nothing installed, the current login manager stays (run greeter/install.sh later to add it)"
 fi

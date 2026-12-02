@@ -38,20 +38,10 @@ Item {
         if (fresh) snap = true
         if (isNew && stage) {
             var next = stage.placementFor(id, toast, host)
-            var moved = active && pillMode && place.pill && (next.mode !== "pill" || next.pill !== place.pill)
-            if (moved) {
-                ghostPill = place.pill
-                ghostStart = bloomRect
-                ghostRadius = bloomRadius
-                gp = 0
-                ghostOn = true
-                ghostAnim.restart()
-            }
-            if (moved && next.mode === "pill") {
-                snap = true
-                regrow = true
-            }
-            place = next
+            var target = rectFor(next, w, h)
+            if (toast && stage.occupied(host, target)) return
+            if (!toast) stage.clearUnder(host, target)
+            move(next, true)
         }
         requestW = w
         requestH = h
@@ -63,6 +53,65 @@ Item {
         if (radius !== undefined) requestRadius = radius
         else if (isNew) requestRadius = 0
         owner = id
+    }
+
+    function rectFor(p, w, h) {
+        if (!p || !stage) return Qt.rect(0, 0, 0, 0)
+        var W = stageW, H = stageH, e = stage.barEdge
+        var vert = e === "left" || e === "right"
+        function along(c, size, len) { return Math.max(0, Math.min(len - size, c - size / 2)) }
+        if (p.mode === "center") return Qt.rect((W - w) / 2, Math.max(margin, (H - h) / 2 - H * 0.08), w, h)
+        if (p.mode === "corner") {
+            var cx = p.h === "left" ? p.left : p.h === "right" ? W - p.right - w : (W - w) / 2
+            var cy = p.v === "top" ? p.top : H - p.bottom - h
+            return Qt.rect(cx, cy, w, h)
+        }
+        if (p.mode === "pill") {
+            var pl = p.pill
+            if (!pl || typeof pl.mapToItem !== "function") return Qt.rect(0, 0, 0, 0)
+            var q = pl.mapToItem(stage.contentItem, 0, 0)
+            if (!vert) return Qt.rect(along(q.x + pl.width / 2, w, W), e === "top" ? q.y : q.y + pl.height - h, w, h)
+            return Qt.rect(e === "left" ? q.x : q.x + pl.width - w, along(q.y + pl.height / 2, h, H), w, h)
+        }
+        if (p.mode === "anchored") {
+            var g = p.gap || 0
+            if (e === "top") return Qt.rect(along(p.along, w, W), p.origin + g, w, h)
+            if (e === "bottom") return Qt.rect(along(p.along, w, W), p.origin - g - h, w, h)
+            if (e === "left") return Qt.rect(p.origin + g, along(p.along, h, H), w, h)
+            return Qt.rect(p.origin - g - w, along(p.along, h, H), w, h)
+        }
+        if (p.mode === "fused") {
+            if (e === "top") return Qt.rect(along(p.along, w, W), p.origin, w, h)
+            if (e === "bottom") return Qt.rect(along(p.along, w, W), p.origin - h, w, h)
+            if (e === "left") return Qt.rect(p.origin, along(p.along, h, H), w, h)
+            return Qt.rect(p.origin - w, along(p.along, h, H), w, h)
+        }
+        return Qt.rect(0, 0, 0, 0)
+    }
+
+    function move(next, opening) {
+        var moved = active && pillMode && place.pill && (next.mode !== "pill" || next.pill !== place.pill)
+        if (moved) {
+            ghostPill = place.pill
+            ghostStart = bloomRect
+            ghostRadius = bloomRadius
+            gp = 0
+            ghostOn = true
+            ghostAnim.restart()
+        }
+        if (moved && next.mode === "pill") {
+            snap = true
+            regrow = true
+        }
+        if (!opening && !moved && next.mode === "pill" && !pillMode) {
+            snap = true
+            regrow = true
+        }
+        place = next
+        if (!opening) {
+            snap = false
+            regrow = false
+        }
     }
 
     function close(id) {
@@ -301,6 +350,17 @@ Item {
         return Qt.rect(r.x, r.y, Math.max(0, p.x - r.x), r.height)
     }
 
+    readonly property bool cornerMode: place.mode === "corner"
+    property real cornerTop: cornerMode ? place.top : 0
+    property real cornerBottom: cornerMode ? place.bottom : 0
+    property real cornerLeft: cornerMode ? place.left : 0
+    property real cornerRight: cornerMode ? place.right : 0
+    readonly property bool cornerGlide: active && cornerMode && !snap
+    Behavior on cornerTop { enabled: host.cornerGlide; NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+    Behavior on cornerBottom { enabled: host.cornerGlide; NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+    Behavior on cornerLeft { enabled: host.cornerGlide; NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+    Behavior on cornerRight { enabled: host.cornerGlide; NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+
     readonly property real boxX: {
         if (pillMode) return pillBox.x
         if (place.mode === "center") return (stageW - animW) / 2
@@ -309,8 +369,8 @@ Item {
                  : stage.barEdge === "right" ? place.origin - place.gap - lastW
                  : anchoredPos(lastW, stageW)
         if (place.mode === "corner")
-            return place.h === "left" ? place.left
-                 : place.h === "right" ? stageW - place.right - lastW
+            return place.h === "left" ? cornerLeft
+                 : place.h === "right" ? stageW - cornerRight - lastW
                  : (stageW - lastW) / 2
         if (attach === "left") return place.origin
         if (attach === "right") return place.origin - animW
@@ -324,7 +384,7 @@ Item {
                  : stage.barEdge === "bottom" ? place.origin - place.gap - lastH
                  : anchoredPos(lastH, stageH)
         if (place.mode === "corner")
-            return place.v === "top" ? place.top : stageH - place.bottom - lastH
+            return place.v === "top" ? cornerTop : stageH - cornerBottom - lastH
         if (attach === "top") return place.origin
         if (attach === "bottom") return place.origin - animH
         return alongPos(place.along, animH, stageH)

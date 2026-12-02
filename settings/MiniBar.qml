@@ -66,13 +66,20 @@ Item {
         width: mini.wide
         height: mini.t
 
-        Rectangle {
+        FusedShape {
             width: parent.width
-            height: parent.height
-            color: mini.ink
+            height: parent.height + mini.f
+            edge: "top"
+            fillet: 0
+            filletStart: 0
+            filletEnd: 0
+            radius: 0
+            ear: mini.f
+            earStart: true
+            earEnd: true
+            outline: false
+            fill: mini.ink
         }
-        Fillet { y: mini.t; size: mini.f; corner: "tl"; fill: mini.ink }
-        Fillet { x: mini.wide - mini.f; y: mini.t; size: mini.f; corner: "tr"; fill: mini.ink }
 
         MiniDots { x: mini.g * 2; anchors.verticalCenter: parent.verticalCenter; count: 2; tone: mini.hole }
         MiniDots { anchors.centerIn: parent; count: 3; tone: mini.hole }

@@ -32,7 +32,9 @@ SettingsPage {
             'f=/etc/greetd/config.toml;'
             + ' [ -r "$f" ] || { echo missing; exit 0; };'
             + ' grep -q quickshell "$f" || { echo other; exit 0; };'
-            + ' if grep -q "^\\[initial_session\\]" "$f"; then echo auto; else echo password; fi']
+            + ' if grep -q "^\\[initial_session\\]" "$f"; then echo auto;'
+            + ' elif ! grep -qs greeter.log /usr/local/bin/quickshell-greeter; then echo outdated;'
+            + ' else echo password; fi']
         stdout: StdioCollector {
             onStreamFinished: page.greeterState = text.trim()
         }
@@ -46,15 +48,14 @@ SettingsPage {
         onTriggered: if (!greeterProc.running) greeterProc.running = true
     }
 
+    readonly property bool greeterInstalled: greeterState === "password" || greeterState === "auto" || greeterState === "outdated"
     readonly property string greeterNote: {
-        if (greeterState === "missing" || greeterState === "other")
-            return "Not installed, your login manager is in use. To install it, run:"
-        if (greeterState === "auto" && Theme.loginScreen)
-            return "Now it logs in automatically. To ask for the password, run:"
-        if (greeterState === "password" && !Theme.loginScreen)
-            return "Now it asks for the password. To log in automatically, run:"
-        if (greeterState === "")
-            return ""
+        if (greeterState === "") return ""
+        if (!greeterInstalled)
+            return Theme.loginScreen ? "Not installed, your login is in use. To install it, run:"
+                                     : "Off, your login is in use. Turn it on, then run:"
+        if (!Theme.loginScreen) return "To remove it and bring back your previous login, run:"
+        if (greeterState === "outdated" || greeterState === "auto") return "An update is ready. To apply it, run:"
         return "Installed. To apply the current settings, run:"
     }
 
@@ -72,7 +73,7 @@ SettingsPage {
 
     ToggleRow {
         title: "Login screen"
-        info: "Ask for the password at boot. Off: automatic login. Applied by the installer below."
+        info: "Quickshell login at boot. Off: your previous login returns. Applied by the command below."
         key: "loginScreen"
         checked: Theme.loginScreen
         hasBelow: page.greeterNote !== ""

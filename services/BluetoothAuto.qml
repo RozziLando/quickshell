@@ -82,7 +82,7 @@ Singleton {
     Timer {
         interval: 2000
         repeat: true
-        running: true
+        running: !!root.adapter
         onTriggered: {
             var now = {}
             root.devices().forEach(function (d) {

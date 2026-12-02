@@ -52,6 +52,9 @@ Then start the shell with Hyprland (`exec-once = quickshell`, or
 - **Login screen**: `sudo greeter/install.sh` sets up greetd with the
   Quickshell login screen (`--dry-run` to preview). If it ever fails to
   start, it falls back to a text login, so you can always log in.
+  `sudo greeter/install.sh --remove` (or `"loginScreen": false`) brings
+  back the previous login manager, or the tty login (it asks whether to
+  bring back the tty automatic login, if there was one).
 - **Profile picture**: click the circle at the bottom left of the settings,
   or put `assets/avatar.png` (or `.jpg`) by hand.
 - **Updating**: the settings window shows an **Update** button when a new
@@ -189,6 +192,6 @@ laptops), updates never touch it, and deleting it restores the defaults.
 | `wallpaperDir` | folder |
 | `wallpaperTransition` | `grow`, `outer`, `wave`, `wipe`, `fade`, `simple`, `none`, … |
 | `wallpaperThemes`, `themeWallpapers` | `{ "wallpaper.png": ["theme-id"] }`, `{ "theme-id": ["wallpaper.png"] }` |
-| `lockScreen`, `lockBlur`, `loginScreen`, `loginBlur`, `sleepEnabled` | `true` / `false` (`loginScreen`: run `sudo greeter/install.sh` again after a change) |
+| `lockScreen`, `lockBlur`, `loginScreen`, `loginBlur`, `sleepEnabled` | `true` / `false` (`loginScreen`: `false` restores the previous login; run `sudo greeter/install.sh` after a change) |
 | `idleLockMinutes`, `idleSleepMinutes` | minutes, `0` = never |
 | `bluetoothOnStartup`, `networkMonitor`, `backgroundApps`, `powerMode`, `displayOnDesktop`, `vscodeThemeSync`, `updates` | `true` / `false` |

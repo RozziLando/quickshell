@@ -47,7 +47,7 @@ Item {
     readonly property bool desktop: !(batteryDevice && batteryDevice.ready
                                       && batteryDevice.isLaptopBattery && batteryDevice.isPresent)
     readonly property bool hasBluetooth: !!btAdapter
-    readonly property bool showDisplay: !desktop || Theme.displayOnDesktop
+    readonly property bool showDisplay: Controls.hasDisplay
     readonly property bool showKeyboard: !desktop && keyboardAvailable
 
     function shownHere(id) {

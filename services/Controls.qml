@@ -20,7 +20,7 @@ Singleton {
             if (devices[i].type === DeviceType.Wifi) return true
         return false
     }
-    readonly property bool hasDisplay: laptop || Theme.displayOnDesktop
+    readonly property bool hasDisplay: laptop || Brightness.displayPath !== "" || (Theme.displayOnDesktop && Brightness.ddc)
     readonly property bool hasKeyboardLight: laptop && Brightness.keyboardAvailable
 
     property bool powerDaemon: false

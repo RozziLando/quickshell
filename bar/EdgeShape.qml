@@ -7,6 +7,9 @@ Item {
 
     required property var stage
     property rect box: Qt.rect(0, 0, 0, 0)
+    readonly property rect px: Qt.rect(Math.round(box.x), Math.round(box.y),
+                                       Math.round(box.x + box.width) - Math.round(box.x),
+                                       Math.round(box.y + box.height) - Math.round(box.y))
     property bool flushStart: false
     property bool flushEnd: false
     property real radius: Theme.radius
@@ -17,14 +20,14 @@ Item {
     readonly property int lead: flushStart ? 0 : f
     readonly property int tail: flushEnd ? 0 : f
     readonly property int e: flushStart || flushEnd ? f : 0
-    readonly property real boxAlong: upright ? box.height : box.width
-    readonly property real boxDepth: upright ? box.width : box.height
+    readonly property real boxAlong: upright ? px.height : px.width
+    readonly property real boxDepth: upright ? px.width : px.height
     readonly property real alongLen: lead + boxAlong + tail
     readonly property real depthLen: boxDepth + 1 + e
     readonly property real r: Math.max(0, Math.min(radius, boxAlong / 2, boxDepth / 2))
 
-    x: upright ? (side === "left" ? box.x - 1 : box.x - e) : box.x - lead
-    y: upright ? box.y - lead : (side === "top" ? box.y - 1 : box.y - e)
+    x: upright ? (side === "left" ? px.x - 1 : px.x - e) : px.x - lead
+    y: upright ? px.y - lead : (side === "top" ? px.y - 1 : px.y - e)
     width: upright ? depthLen : alongLen
     height: upright ? alongLen : depthLen
 

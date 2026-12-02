@@ -142,7 +142,19 @@ PanelWindow {
 
     property bool peek: false
     readonly property bool busy: panel.owner !== ""
-    readonly property bool revealed: peek || (busy && !panel.place.solo) || (!fullscreen && (!Theme.autoHide || !hasWindows))
+    readonly property bool overlayOpen: (busy && !!panel.place.solo) || mediaHost.active || osdHost.active
+    property bool holdHidden: false
+    onOverlayOpenChanged: {
+        if (!overlayOpen) holdHidden = false
+        else if (!revealed) holdHidden = true
+    }
+    readonly property bool revealed: !holdHidden && (peek || (busy && !panel.place.solo) || (!fullscreen && (!Theme.autoHide || !hasWindows)))
+    onRevealedChanged: toastHosts.forEach(function (h) {
+        if (!h.active) return
+        var next = stage.placementFor(h.owner, true, h)
+        if (h.place.mode === "corner" && next.mode === "corner") h.place = next
+        else if (next.mode !== "pill" || next.pill !== h.place.pill) h.move(next)
+    })
     readonly property bool reserving: !fullscreen && !Theme.autoHide
 
     Timer {
@@ -431,16 +443,62 @@ PanelWindow {
         return vertical ? p.y : p.x
     }
 
-    function placementFor(id, toast, host) {
-        if (toast && pillsBar && revealed) {
+    function intersects(a, b) {
+        return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0
+            && a.x < b.x + b.width - 2 && b.x < a.x + a.width - 2
+            && a.y < b.y + b.height - 2 && b.y < a.y + a.height - 2
+    }
+    function occupied(host, r) {
+        return hosts.some(function (o) {
+            return o !== host && o.active && stage.intersects(r, o.rectFor(o.place, o.lastW, o.lastH))
+        })
+    }
+    function clearUnder(host, r) {
+        toastHosts.forEach(function (o) {
+            if (o !== host && o.active && stage.intersects(r, o.rectFor(o.place, o.lastW, o.lastH))) o.close(o.owner)
+        })
+    }
+
+    function edgeFused(along) {
+        var rim = fullscreen ? 0 : frameSize
+        var edgePos = barEdge === "bottom" ? height - rim : barEdge === "right" ? width - rim : rim
+        var rimmed = rim > 0
+        return { mode: "fused", origin: edgePos, along: along, solo: true,
+                 lo: (rimmed ? rim + frameRadius : 0) + popupFillet,
+                 hi: alongSize - (rimmed ? rim + frameRadius : 0) - popupFillet,
+                 start: rimmed ? rim - 2 : 0, end: rimmed ? alongSize - rim + 2 : alongSize,
+                 ears: rimmed, earSize: rimmed ? frameRadius : 0, straight: !rimmed }
+    }
+
+    function placementFor(id, toast, host, cornerOnly) {
+        if (toast && pillsBar && revealed && !cornerOnly) {
             var tp = toastPill(host)
             if (tp && !pillTakenBy(tp, hosts, host)) return { mode: "pill", pill: tp }
+        }
+        if (toast && host !== toastHost && pillsAttached && !revealed && !cornerOnly) {
+            var tpos = toastPositionOf(host)
+            var tv = tpos.indexOf("bottom") === 0 ? "bottom" : "top"
+            var th = tpos.indexOf("left") >= 0 ? "left" : tpos.indexOf("right") >= 0 ? "right" : "center"
+            var side = vertical ? th : tv
+            var spot = vertical ? (tv === "top" ? "start" : "end") : (th === "left" ? "start" : th === "right" ? "end" : "center")
+            if (side === barEdge && !(vertical && th === "center")) {
+                var talong = spot === "start" ? 0 : spot === "end" ? alongSize : alongSize / 2
+                var taken = toastHosts.some(function (o) {
+                    return o !== host && o.active && o.place.mode === "fused" && o.place.spot === spot
+                })
+                if (!taken) {
+                    var tf = edgeFused(talong)
+                    tf.spot = spot
+                    return tf
+                }
+            }
         }
         if (toast) {
             var pos = toastPositionOf(host)
             var m = windowGaps + Theme.s(14)
-            var ins = { top: m + frameSize, bottom: m + frameSize, left: m + frameSize, right: m + frameSize }
-            ins[barEdge] = m + extent
+            var rimNow = fullscreen ? 0 : frameSize
+            var ins = { top: m + rimNow, bottom: m + rimNow, left: m + rimNow, right: m + rimNow }
+            ins[barEdge] = m + (revealed ? extent : rimNow)
             var v = pos.indexOf("bottom") === 0 ? "bottom" : "top"
             var hz = pos.indexOf("left") >= 0 ? "left" : pos.indexOf("right") >= 0 ? "right" : "center"
             toastHosts.forEach(function (o) {
@@ -451,27 +509,27 @@ PanelWindow {
                      top: ins.top, bottom: ins.bottom, left: ins.left, right: ins.right }
         }
         var hidden = !revealed
-        if (pillsBar && id === "launcher") {
-            var cp = !vertical && !hidden ? pillAt("center", "middle") : null
-            if (cp && !pillTakenBy(cp, toastHosts, null)) return { mode: "pill", pill: cp, keep: false }
-            return { mode: "center", solo: hidden }
+        if (pillsBar && !hidden && (id === "launcher" || (id === "power" && !registry["power"]))) {
+            var cp = !vertical ? pillAt("center", "middle") : null
+            if (cp && !pillTakenBy(cp, toastHosts, null)) {
+                pending = null
+                return { mode: "pill", pill: cp, keep: false }
+            }
+            if (id === "launcher") return { mode: "center", solo: false }
         }
-        if (id === "launcher" && (!Theme.barFused || vertical)) return { mode: "center", solo: hidden }
+        if (id === "launcher" && !pillsBar && (!Theme.barFused || vertical)) return { mode: "center", solo: hidden }
         var item = pending && pending.id === id ? pending.item : registry[kindOf[id]]
         pending = null
         var along = item && id !== "launcher" ? alongOf(item) : barStart + barLength / 2
         if (vertical && id === "inbox") along = along < barStart + barLength / 2 ? -alongSize : 2 * alongSize
         if (hidden) {
-            var rim = fullscreen ? 0 : frameSize
-            var edgePos = barEdge === "bottom" ? height - rim : barEdge === "right" ? width - rim : rim
-            if (!Theme.barFused)
-                return { mode: "anchored", along: along, origin: edgePos, solo: true, gap: Theme.s(8) }
-            var rimmed = rim > 0
-            return { mode: "fused", origin: edgePos, along: along, solo: true,
-                     lo: (rimmed ? rim + frameRadius : 0) + popupFillet,
-                     hi: alongSize - (rimmed ? rim + frameRadius : 0) - popupFillet,
-                     start: rimmed ? rim - 2 : 0, end: rimmed ? alongSize - rim + 2 : alongSize,
-                     ears: rimmed, earSize: rimmed ? frameRadius : 0, straight: !rimmed }
+            if (!pillsAttached && (!Theme.barFused || pillsBar)) {
+                var rim0 = fullscreen ? 0 : frameSize
+                var edge0 = barEdge === "bottom" ? height - rim0 : barEdge === "right" ? width - rim0 : rim0
+                return { mode: "anchored", along: along, origin: edge0, solo: true,
+                         gap: pillsBar ? Math.max(Theme.edgeGap, Theme.s(4)) : Theme.s(8) }
+            }
+            return edgeFused(along)
         }
         if (pillsBar && item && item.pill && !pillTakenBy(item.pill, toastHosts, null))
             return { mode: "pill", pill: item.pill, keep: false }
@@ -519,7 +577,7 @@ PanelWindow {
         Region { item: toastHost.active ? toastHost.frameItem : null }
         Region { item: mediaHost.active ? mediaHost.frameItem : null }
         Region { item: osdHost.active ? osdHost.frameItem : null }
-        Region { item: !stage.revealed || stage.peek ? edgeStrip : null }
+        Region { item: (!stage.revealed && !stage.overlayOpen) || stage.peek ? edgeStrip : null }
     }
 
     Item {
@@ -541,6 +599,10 @@ PanelWindow {
         PillBloom { host: toastHost; stage: stage }
         PillBloom { host: mediaHost; stage: stage }
         PillBloom { host: osdHost; stage: stage }
+        EdgeBloom { host: panel; stage: stage }
+        EdgeBloom { host: toastHost; stage: stage }
+        EdgeBloom { host: mediaHost; stage: stage }
+        EdgeBloom { host: osdHost; stage: stage }
     }
 
     Item {
@@ -764,6 +826,7 @@ PanelWindow {
             id: edgeHover
             onHoveredChanged: {
                 if (hovered) {
+                    if (stage.overlayOpen && !stage.peek) return
                     peekEnd.stop()
                     stage.peek = true
                 } else if (stage.peek) {

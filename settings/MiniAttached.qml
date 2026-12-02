@@ -18,43 +18,21 @@ Item {
     width: span
     height: thick
 
-    Rectangle {
-        y: -att.curve
-        width: parent.width
-        height: parent.height + att.curve
-        color: att.ink
-        topLeftRadius: 0
-        topRightRadius: 0
-        bottomLeftRadius: att.flushStart ? 0 : att.curve
-        bottomRightRadius: att.flushEnd ? 0 : att.curve
-    }
-    Fillet {
-        visible: !att.flushStart
-        x: -att.fillet
-        size: att.fillet
-        corner: "tr"
-        fill: att.ink
-    }
-    Fillet {
-        visible: !att.flushEnd
-        x: att.width
-        size: att.fillet
-        corner: "tl"
-        fill: att.ink
-    }
-    Fillet {
-        visible: att.flushStart
-        y: att.height
-        size: att.fillet
-        corner: "tl"
-        fill: att.ink
-    }
-    Fillet {
-        visible: att.flushEnd
-        x: att.width - att.fillet
-        y: att.height
-        size: att.fillet
-        corner: "tr"
+    FusedShape {
+        readonly property real lead: att.flushStart ? 0 : att.fillet
+        readonly property real tail: att.flushEnd ? 0 : att.fillet
+        x: -lead
+        width: att.width + lead + tail
+        height: att.height + (att.flushStart || att.flushEnd ? att.fillet : 0)
+        edge: "top"
+        fillet: att.fillet
+        filletStart: lead
+        filletEnd: tail
+        radius: att.curve
+        ear: att.fillet
+        earStart: att.flushStart
+        earEnd: att.flushEnd
+        outline: false
         fill: att.ink
     }
 }
