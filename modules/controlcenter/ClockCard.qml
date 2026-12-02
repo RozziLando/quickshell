@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.services
 
 Item {
@@ -8,16 +9,14 @@ Item {
     function u(value) { return Theme.s(value * sizeFactor) }
     property bool active: visible
 
-    property date now: new Date()
+    readonly property date now: clock.date
     readonly property bool narrow: width < u(250)
     readonly property var locale: Qt.locale("en_US")
 
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.active
-        triggeredOnStart: true
-        onTriggered: root.now = new Date()
+    SystemClock {
+        id: clock
+        enabled: root.active
+        precision: SystemClock.Minutes
     }
 
     Text {

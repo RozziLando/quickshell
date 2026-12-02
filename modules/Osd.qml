@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.services
 import qs.widgets
@@ -59,6 +60,18 @@ Item {
         target: Brightness
         function onDisplayChangedExternally() { root.show("display") }
         function onKeyboardChangedExternally() { root.show("keyboard") }
+    }
+
+    IpcHandler {
+        target: "osd"
+        function pop(kind: string): void {
+            if (["volume", "display", "keyboard"].indexOf(kind) < 0) return
+            if (kind === "volume" && !root.audioAvailable) return
+            if (kind === "display" && !Brightness.displayAvailable) return
+            if (kind === "keyboard" && !Brightness.keyboardAvailable) return
+            if (kind !== "volume") Brightness.poke()
+            root.show(kind)
+        }
     }
 
     function show(which) {

@@ -261,7 +261,7 @@ PanelWindow {
     }
 
     Timer {
-        interval: 200
+        interval: 400
         repeat: true
         running: win.autoHide && win.workspaceWindows.floating > 0
         onTriggered: Hyprland.refreshToplevels()

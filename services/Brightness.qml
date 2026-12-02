@@ -226,8 +226,22 @@ Singleton {
     }
     Component.onCompleted: refresh()
 
+    function poke() {
+        if (displayPath !== "") displayFile.reload()
+        if (keyboardPath !== "") keyboardFile.reload()
+        pokeAgain.restart()
+    }
     Timer {
-        interval: 250
+        id: pokeAgain
+        interval: 120
+        onTriggered: {
+            if (root.displayPath !== "") displayFile.reload()
+            if (root.keyboardPath !== "") keyboardFile.reload()
+        }
+    }
+
+    Timer {
+        interval: 1000
         repeat: true
         running: root.displayPath !== "" || root.keyboardPath !== ""
         onTriggered: {

@@ -54,7 +54,10 @@ Item {
         }
     }
 
-    Component.onCompleted: stage.registerItem(kind, barItem)
+    Component.onCompleted: {
+        stage.registerItem(kind, barItem)
+        if (kind === "clock") updateClock()
+    }
     Component.onDestruction: stage.unregisterItem(kind, barItem)
 
     readonly property bool clickable: kind !== "workspaces" && (kind !== "network" || Controls.hasWifi)
@@ -152,12 +155,10 @@ Item {
         dateText = joined
     }
 
-    Timer {
-        running: barItem.kind === "clock"
-        interval: 1000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: barItem.updateClock()
+    SystemClock {
+        enabled: barItem.kind === "clock"
+        precision: SystemClock.Minutes
+        onDateChanged: barItem.updateClock()
     }
 
     Connections {

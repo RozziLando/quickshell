@@ -132,7 +132,7 @@ PanelWindow {
     readonly property bool hasWindows: workspaceWindows.covered
 
     Timer {
-        interval: 200
+        interval: 400
         repeat: true
         running: Theme.autoHide && stage.workspaceWindows.floating > 0
         onTriggered: Hyprland.refreshToplevels()

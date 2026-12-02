@@ -52,8 +52,11 @@ Item {
         return out
     }
 
-    readonly property var preview: dragId === "" ? lists
-        : zone !== "" && zone !== "out" ? placed(lists, dragId, zone, index) : strip(lists, dragId)
+    property var preview: lists
+    function refreshPreview() {
+        preview = dragId === "" ? lists
+            : zone !== "" && zone !== "out" ? placed(lists, dragId, zone, index) : strip(lists, dragId)
+    }
 
     function zoneWidth(list) {
         var w = 0
@@ -119,6 +122,7 @@ Item {
         dragFromBar = fromBar
         grabX = gx
         grabY = gy
+        refreshPreview()
     }
 
     function move(x, y) {
@@ -137,15 +141,20 @@ Item {
         var p = mock.mapFromItem(d, dragX, dragY)
         var tol = SettingsUi.u(26)
         if (p.x < -tol || p.y < -tol || p.x > mock.width + tol || p.y > mock.height + tol) {
-            zone = "out"
-            index = -1
+            if (zone !== "out") {
+                zone = "out"
+                index = -1
+                refreshPreview()
+            }
             return
         }
         var z = p.x < mock.width / 3 ? "start" : p.x < 2 * mock.width / 3 ? "center" : "end"
         var base = strip(lists, dragId), lay = layout(base), n = 0
         base[z].forEach(function (id) { if (lay[id].x + lay[id].w / 2 < p.x) n++ })
-        if (zone !== z) zone = z
-        if (index !== n) index = n
+        if (zone === z && index === n) return
+        zone = z
+        index = n
+        refreshPreview()
     }
 
     function finish() {
@@ -159,6 +168,7 @@ Item {
         dragId = ""
         zone = ""
         index = -1
+        preview = Qt.binding(function () { return d.lists })
     }
 
     function add(id) {

@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.services
 import qs.widgets
 import qs.modules.controlcenter
@@ -25,7 +26,7 @@ Item {
     readonly property int openWidth: (full ? u(300) : u(220)) + 2 * pad + 2 * island.topRadius
     readonly property int openHeight: (full ? u(60) : (hasWeekday && hasDate ? u(44) : u(28))) + 2 * pad
 
-    property date now: new Date()
+    readonly property date now: clock.date
     readonly property var locale: Qt.locale("en_US")
     readonly property string dateLine: {
         var out = []
@@ -35,12 +36,10 @@ Item {
         return out.join(" ")
     }
 
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.shown && !root.full
-        triggeredOnStart: true
-        onTriggered: root.now = new Date()
+    SystemClock {
+        id: clock
+        enabled: root.shown && !root.full
+        precision: SystemClock.Minutes
     }
 
     function toggle() {

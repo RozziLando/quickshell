@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.services
 import qs.widgets
 
@@ -24,16 +25,11 @@ Item {
         font.family: Theme.fontFamily
         font.features: { "tnum": 1 }
 
-        function updateTime() {
-            text = Qt.formatDateTime(new Date(), "hh:mm")
-        }
-        Component.onCompleted: updateTime()
+        text: Qt.formatDateTime(clock.date, "hh:mm")
     }
 
-    Timer {
-        interval: 1000
-        repeat: true
-        running: true
-        onTriggered: clockText.updateTime()
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
     }
 }

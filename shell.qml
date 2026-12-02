@@ -42,6 +42,7 @@ ShellRoot {
             AudioAutoSwitch {}
 
             readonly property var bluetoothAuto: BluetoothAuto
+            readonly property var osdKeys: OsdKeys
             readonly property var settings: Settings
             readonly property var updater: Updater
 
