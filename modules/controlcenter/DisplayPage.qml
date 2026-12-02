@@ -130,63 +130,20 @@ SubPage {
 
     function off(m) { return { output: m.name, disabled: true } }
 
-    function apply(specs) {
-        specs = specs.filter(function (s) { return !s.disabled })
-                     .concat(specs.filter(function (s) { return s.disabled }))
-        var cmd
-        if (Hyprland.usingLua) {
-            cmd = ["hyprctl", "eval", specs.map(function (s) {
-                if (s.disabled)
-                    return 'hl.monitor({ output = "' + s.output + '", disabled = true })'
-                return 'hl.monitor({ output = "' + s.output + '", mode = "' + s.mode
-                    + '", position = "' + s.position + '", scale = "' + s.scale
-                    + '", transform = ' + (s.transform || 0)
-                    + ', mirror = "' + (s.mirror || "") + '", disabled = false })'
-            }).join("\n")]
-        } else {
-            cmd = ["hyprctl", "--batch", specs.map(function (s) {
-                if (s.disabled) return "keyword monitor " + s.output + ",disable"
-                return "keyword monitor " + s.output + "," + s.mode + "," + s.position
-                    + "," + s.scale + ",transform," + (s.transform || 0)
-                    + (s.mirror ? ",mirror," + s.mirror : "")
-            }).join(" ; ")]
-        }
-        Quickshell.execDetached(cmd)
-        refreshLater.restart()
+    function apply(specs) { DisplayGuard.apply(specs) }
+
+    Connections {
+        target: DisplayGuard
+        function onApplied() { refreshLater.restart() }
     }
 
-    property var pendingRevert: null
-    property int countdown: 0
+    readonly property var pendingRevert: DisplayGuard.pendingRevert
+    readonly property int countdown: DisplayGuard.countdown
     onPendingRevertChanged: if (pendingRevert !== null) scrollToTop()
 
-    function change(specs) {
-        if (pendingRevert === null)
-            pendingRevert = monitors.map(current)
-        apply(specs)
-        countdown = 15
-        revertTimer.restart()
-    }
-
-    function keep() {
-        revertTimer.stop()
-        pendingRevert = null
-    }
-
-    function revert() {
-        revertTimer.stop()
-        if (pendingRevert !== null) apply(pendingRevert)
-        pendingRevert = null
-    }
-
-    Timer {
-        id: revertTimer
-        interval: 1000
-        repeat: true
-        onTriggered: {
-            page.countdown -= 1
-            if (page.countdown <= 0) page.revert()
-        }
-    }
+    function change(specs) { DisplayGuard.change(specs, monitors.map(current)) }
+    function keep() { DisplayGuard.keep() }
+    function revert() { DisplayGuard.revert() }
 
     function logicalWidth(m) {
         var w = m.transform % 2 === 1 ? m.height : m.width

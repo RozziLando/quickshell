@@ -115,7 +115,40 @@ Item {
             if (root.kind === "volume" && root.audioAvailable) root.sink.audio.muted = !root.sink.audio.muted
         }
 
-        visible: root.shown
-        FadeIn { active: root.shown; pause: 120; duration: 180 }
+        visible: root.shown || (root.lingering && root.island.owner === "")
+        opacity: 0
+        SequentialAnimation {
+            id: fadeIn
+            PauseAnimation { duration: 120 }
+            NumberAnimation { target: slider; property: "opacity"; to: 1; duration: 180 }
+        }
+    }
+
+    readonly property bool inBar: "stage" in island
+    property bool lingering: false
+    Timer {
+        id: lingerEnd
+        interval: 450
+        onTriggered: root.lingering = false
+    }
+    onShownChanged: {
+        if (shown) {
+            lingerEnd.stop()
+            lingering = false
+            if (slider.opacity < 1) {
+                slider.opacity = 0
+                fadeIn.restart()
+            }
+        } else if (inBar && island.owner === "") {
+            lingering = true
+            lingerEnd.restart()
+        } else {
+            fadeIn.stop()
+            slider.opacity = 0
+        }
+    }
+    onLingeringChanged: if (!lingering && !shown) {
+        fadeIn.stop()
+        slider.opacity = 0
     }
 }

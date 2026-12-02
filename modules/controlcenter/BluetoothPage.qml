@@ -22,6 +22,7 @@ SubPage {
     }
 
     property var pairingDevice: null
+    property string pairFailed: ""
 
     onVisibleChanged: rebuild()
 
@@ -78,6 +79,22 @@ SubPage {
                 page.pairingDevice = null
             }
         }
+        function onPairingChanged() {
+            if (page.pairingDevice && !page.pairingDevice.pairing) pairCheck.restart()
+        }
+    }
+
+    Timer {
+        id: pairCheck
+        interval: 600
+        onTriggered: {
+            var d = page.pairingDevice
+            if (!d || d.pairing || d.paired) return
+            page.pairFailed = d.address
+            page.pairingDevice = null
+            page.signature = ""
+            page.rebuild()
+        }
     }
 
     function battery(d) {
@@ -102,6 +119,7 @@ SubPage {
             BluetoothAuto.markManual(d.address)
             d.connect()
         } else {
+            pairFailed = ""
             pairingDevice = d
             d.pair()
         }
@@ -168,7 +186,7 @@ SubPage {
             sizeFactor: page.sizeFactor
             icon: "bluetooth"
             title: modelData.name
-            subtitle: page.statusText(modelData, "Tap to pair")
+            subtitle: page.statusText(modelData, modelData.address === page.pairFailed ? "Couldn't pair · tap to retry" : "Tap to pair")
             onClicked: page.activate(modelData)
         }
     }

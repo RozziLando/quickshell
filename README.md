@@ -179,6 +179,7 @@ laptops), updates never touch it, and deleting it restores the defaults.
 | `popupSpeed` | `"relaxed"`, `"normal"`, `"snappy"` |
 | `clockWeekday`, `clockDay`, `clockMonth`, `showEmptyWorkspaces` | `true` / `false` |
 | `controlCenter` | `true` / `false` |
+| `hoverControl` | `true` / `false`: pointing at the clock opens the control center |
 | `controlGrid` | `"auto"` or `[{ "id": "clock", "row": 0, "col": 0 }, …]` (6×6 grid) |
 | `controlBottom` | `"auto"` or an order of `notifications`, `search`, `apps` |
 | `controlWidths` | `{ "audio": 3, "clock": 2 }`: sliders 3–6, clock 2–6 |

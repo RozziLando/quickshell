@@ -26,6 +26,13 @@ SettingsPage {
         checked: Theme.controlCenter
     }
 
+    ToggleRow {
+        title: "Open on hover"
+        info: "Point at the clock to open it, no click. The minimal island still needs a click."
+        key: "hoverControl"
+        checked: Theme.hoverControl
+    }
+
     ControlDesigner {
         visible: Theme.controlCenter
         grid: page.gridShown

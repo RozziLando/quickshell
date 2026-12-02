@@ -36,7 +36,23 @@ Item {
     FadeIn { active: !barItem.veiled; pause: 100; duration: 250 }
 
     readonly property bool hovered: hover.hovered
-    HoverHandler { id: hover }
+    HoverHandler {
+        id: hover
+        onHoveredChanged: {
+            if (hovered && barItem.kind === "clock" && Theme.hoverControl && barItem.clickable) hoverOpen.restart()
+            else hoverOpen.stop()
+        }
+    }
+    Timer {
+        id: hoverOpen
+        interval: 220
+        onTriggered: {
+            if (!hover.hovered || !Theme.hoverControl || !barItem.clickable || !barItem.stage) return
+            var owner = barItem.stage.mainPanel.owner
+            if (owner === "control" || owner === "clockpanel") return
+            barItem.stage.activate("clock", barItem)
+        }
+    }
 
     Component.onCompleted: stage.registerItem(kind, barItem)
     Component.onDestruction: stage.unregisterItem(kind, barItem)

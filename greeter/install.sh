@@ -6,6 +6,7 @@ DEFAULT_DEST=/etc/greetd/quickshell
 DEST=${DEST:-$DEFAULT_DEST}
 SESSION_BIN=/usr/local/bin/quickshell-hyprland-session
 GREETER_BIN=/usr/local/bin/quickshell-greeter
+QUIET_CONF=/etc/sysctl.d/20-quickshell-quiet-console.conf
 DRY=0
 YES=0
 MODE=""
@@ -186,7 +187,7 @@ if [ "$MODE" = remove ]; then
         fi
     fi
     [ -n "$TARGET" ] && run systemctl set-default "$TARGET"
-    run rm -f "$SESSION_BIN" "$GREETER_BIN"
+    run rm -f "$SESSION_BIN" "$GREETER_BIN" "$QUIET_CONF"
     run rm -rf "$DEST"
     say "Done: the previous login is used from the next boot."
     info "The running session is not touched. To install it again: sudo greeter/install.sh --enable"
@@ -266,7 +267,7 @@ say "Login screen files"
 run mkdir -p "$DEST"
 write "$SESSION_BIN" <<EOF
 #!/bin/sh
-printf '\033[2J\033[3J\033[H\033[?25l'
+printf '\033[30;40m\033[2J\033[3J\033[H\033[?25l'
 exec $HYPR >/dev/null 2>&1
 EOF
 run chmod 755 "$SESSION_BIN"
@@ -275,7 +276,7 @@ write "$GREETER_BIN" <<EOF
 export XDG_CACHE_HOME=/tmp/greeter-cache XDG_STATE_HOME=/tmp/greeter-state
 mkdir -p "\$XDG_CACHE_HOME" "\$XDG_STATE_HOME"
 export QS_GREETER_READY="\$XDG_STATE_HOME/ready"
-blank() { printf '\033[2J\033[3J\033[H\033[?25l'; }
+blank() { printf '\033[30;40m\033[2J\033[3J\033[H\033[?25l'; }
 blank
 try=0
 while [ "\$try" -lt 3 ]; do
@@ -294,7 +295,7 @@ while [ "\$try" -lt 3 ]; do
     fi
     sleep 1
 done
-printf '\033[2J\033[H\033[?25h'
+printf '\033[0m\033[2J\033[H\033[?25h'
 command -v agreety >/dev/null 2>&1 && exec agreety --cmd "$SESSION_BIN"
 exit 1
 EOF
@@ -329,6 +330,13 @@ fi
 
 if command -v restorecon >/dev/null 2>&1; then
     run restorecon -R /etc/greetd "$SESSION_BIN" "$GREETER_BIN"
+fi
+
+CONSOLE_LEVEL=$(awk '{print $1}' /proc/sys/kernel/printk 2>/dev/null || echo 0)
+if [ -f "$QUIET_CONF" ] || [ "${CONSOLE_LEVEL:-0}" -gt 3 ] 2>/dev/null; then
+    printf 'kernel.printk = 3 4 1 3\n' | write "$QUIET_CONF"
+    run sysctl -q -w kernel.printk="3 4 1 3" || true
+    info "kernel messages are kept off the screen between the login and the desktop"
 fi
 
 say "Display manager"

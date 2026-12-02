@@ -124,7 +124,17 @@ Item {
     function move(x, y) {
         dragX = x
         dragY = y
-        var p = mock.mapFromItem(d, x, y)
+        if (!moveQueued) {
+            moveQueued = true
+            Qt.callLater(d.place)
+        }
+    }
+
+    property bool moveQueued: false
+    function place() {
+        moveQueued = false
+        if (dragId === "") return
+        var p = mock.mapFromItem(d, dragX, dragY)
         var tol = SettingsUi.u(26)
         if (p.x < -tol || p.y < -tol || p.x > mock.width + tol || p.y > mock.height + tol) {
             zone = "out"
@@ -134,11 +144,12 @@ Item {
         var z = p.x < mock.width / 3 ? "start" : p.x < 2 * mock.width / 3 ? "center" : "end"
         var base = strip(lists, dragId), lay = layout(base), n = 0
         base[z].forEach(function (id) { if (lay[id].x + lay[id].w / 2 < p.x) n++ })
-        zone = z
-        index = n
+        if (zone !== z) zone = z
+        if (index !== n) index = n
     }
 
     function finish() {
+        if (moveQueued) place()
         if (zone !== "" && zone !== "out") edited(placed(lists, dragId, zone, index))
         else if (zone === "out" && dragFromBar) edited(strip(lists, dragId))
         cancel()

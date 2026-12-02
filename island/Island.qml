@@ -188,7 +188,7 @@ PanelWindow {
     }
 
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: wantsKeyboard || (owner !== "" && owner === grabOwner) ? WlrKeyboardFocus.Exclusive
                                : owner !== "" ? WlrKeyboardFocus.OnDemand
                                : WlrKeyboardFocus.None
 
@@ -376,7 +376,18 @@ PanelWindow {
             }
         }
 
-        HoverHandler { id: hoverHandler }
+        HoverHandler {
+            id: hoverHandler
+            onHoveredChanged: {
+                if (hovered && Theme.hoverControl && !win.minimal && win.owner === "") hoverOpen.restart()
+                else hoverOpen.stop()
+            }
+        }
+        Timer {
+            id: hoverOpen
+            interval: 220
+            onTriggered: if (hoverHandler.hovered && win.owner === "" && Theme.hoverControl && !win.minimal) win.clockClicked()
+        }
 
         Item {
             visible: win.floating
@@ -516,6 +527,13 @@ PanelWindow {
     }
 
     property string grabOwner: ""
+    readonly property bool toastShown: (owner === "notif" || owner === "osd" || owner === "media") && owner !== grabOwner
+    onToastShownChanged: EscBridge.hold(toastShown)
+    Component.onDestruction: if (toastShown) EscBridge.hold(false)
+    Connections {
+        target: EscBridge
+        function onDismissed() { if (win.toastShown) win.close(win.owner) }
+    }
     property bool grabReady: false
     onOwnerChanged: {
         if (owner !== grabOwner) grabOwner = ""

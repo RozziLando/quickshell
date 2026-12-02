@@ -21,6 +21,7 @@ Item {
     height: shown ? parent.height : openHeight
 
     readonly property string ownerId: "control"
+    Keys.onEscapePressed: island.close(ownerId)
     readonly property bool shown: island.owner === ownerId
 
     readonly property bool typeToSearch: sectionShown("search")
@@ -301,6 +302,7 @@ Item {
         id: focusTimer
         interval: 60
         onTriggered: if (root.typeToSearch) searchInput.forceActiveFocus()
+                     else if (root.shown) root.forceActiveFocus()
     }
 
     Item {

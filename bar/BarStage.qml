@@ -35,9 +35,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-bar"
-    WlrLayershell.keyboardFocus: panel.wantsKeyboard ? WlrKeyboardFocus.Exclusive
-                               : panel.owner !== "" ? WlrKeyboardFocus.OnDemand
-                               : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: panel.owner !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     readonly property string barEdge: Theme.barPosition
     readonly property bool vertical: Theme.barVertical
@@ -341,6 +339,16 @@ PanelWindow {
     }
     readonly property var mainPanel: panel
 
+    readonly property bool toastShown: toastHost.active || mediaHost.active || osdHost.active
+    onToastShownChanged: EscBridge.hold(toastShown)
+    Component.onDestruction: if (toastShown) EscBridge.hold(false)
+    Connections {
+        target: EscBridge
+        function onDismissed() {
+            stage.toastHosts.forEach(function (h) { if (h.owner !== "") h.close(h.owner) })
+        }
+    }
+
     function pillBase(q) {
         var g = q.parent && q.parent.parent ? q.parent.parent : null
         return vertical ? barRect.y + (g ? g.y : 0) + q.y : barRect.x + (g ? g.x : 0) + q.x
@@ -584,6 +592,10 @@ PanelWindow {
         id: escCatcher
         focus: true
         Keys.onEscapePressed: if (panel.owner !== "") panel.close(panel.owner)
+    }
+    Connections {
+        target: panel
+        function onOwnerChanged() { if (panel.owner !== "") escCatcher.forceActiveFocus() }
     }
 
     Item {
