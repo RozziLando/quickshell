@@ -7,6 +7,7 @@ Item {
 
     property var stage: null
     property bool toast: false
+    property bool urgent: false
 
     property string owner: ""
     property int requestW: 0
@@ -37,10 +38,11 @@ Item {
         smoothResize = !isNew && active && (h > requestH + 1 || w > requestW + 1)
         if (fresh) snap = true
         if (isNew && stage) {
-            var next = stage.placementFor(id, toast, host)
-            var target = rectFor(next, w, h)
-            if (toast && stage.occupied(host, target)) return
-            if (!toast) stage.clearUnder(host, target)
+            var next = toast ? stage.toastPlace(id, host, w, h) : stage.placementFor(id, false, host)
+            if (!next) {
+                snap = false
+                return
+            }
             move(next, true)
         }
         requestW = w
@@ -53,6 +55,7 @@ Item {
         if (radius !== undefined) requestRadius = radius
         else if (isNew) requestRadius = 0
         owner = id
+        if (isNew && stage && !toast) stage.clearUnder(host)
     }
 
     function rectFor(p, w, h) {

@@ -26,6 +26,7 @@
   "barFused": true,
   "barCurves": false,
   "barFrame": false,
+  "frameAllScreens": true,
   "barLength": 100,
   "edgeGap": 5,
   "controlCenter": true,

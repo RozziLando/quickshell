@@ -13,15 +13,21 @@ Scope {
 
     EdgeReveal { island: mainIsland }
 
+    IslandToast {
+        id: sideToast
+        screen: mainIsland.screen
+    }
+
     Island {
         id: mainIsland
+        extraGrab: [sideToast]
 
         onLeftClicked: Theme.audioPanel ? audioModule.toggle() : mediaModule.toggle()
         onRightClicked: sysmonModule.toggle()
         onClockClicked: Theme.controlCenter ? controlCenterModule.toggle() : clockPanelModule.toggle()
 
         Clock { island: mainIsland }
-        Notifications { id: notificationsModule; island: mainIsland }
+        Notifications { id: notificationsModule; island: mainIsland; side: sideToast.popup }
         Launcher { id: launcherModule; island: mainIsland }
         MediaPlayer { id: mediaModule; island: mainIsland }
         AudioPanel { id: audioModule; island: mainIsland }

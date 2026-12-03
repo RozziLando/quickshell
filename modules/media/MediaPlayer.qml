@@ -50,10 +50,12 @@ Item {
 
     function peek() {
         if (!player) return
-        if (island.owner !== "" && island.owner !== ownerId) return
+        if (island.owner !== "" && island.owner !== ownerId && !island.panelOpen) return
 
         closeTimer.stop()
+        if ("urgent" in island) island.urgent = true
         island.open(ownerId, openWidth, openHeight)
+        if ("urgent" in island) island.urgent = false
         peekTimer.restart()
     }
 
@@ -91,6 +93,7 @@ Item {
             rightMargin: root.u(30)
         }
         sizeFactor: root.sizeFactor
+        onOpened: root.island.close(root.ownerId)
 
         visible: root.shown
         FadeIn { active: root.shown; pause: 160; duration: 220 }

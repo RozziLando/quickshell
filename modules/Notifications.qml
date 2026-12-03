@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
-import Quickshell.Hyprland
 import qs.services
 import qs.widgets
 
@@ -11,6 +10,34 @@ Item {
     required property var island
     width: shown ? parent.width : wantedW
     height: shown ? parent.height : wantedH
+
+    property var side: null
+    property var home: null
+    Component.onCompleted: home = island
+
+    function route() {
+        if (!side || !home) return
+        var next = home.panelOpen ? side : home
+        if (next === island) return
+        if (shown) island.close(ownerId)
+        island = next
+        parent = next.holder
+    }
+
+    Connections {
+        target: root.side ? root.home : null
+        function onOwnerChanged() {
+            if (root.home.panelOpen && root.current && root.island === root.home) root.reroute.restart()
+        }
+    }
+    property Timer reroute: Timer {
+        interval: 1
+        onTriggered: {
+            if (!root.current || !root.home.panelOpen || root.island !== root.home) return
+            root.route()
+            root.island.open(root.ownerId, root.wantedW, root.wantedH)
+        }
+    }
 
     readonly property string ownerId: "notif"
     readonly property bool shown: island.owner === ownerId
@@ -166,30 +193,7 @@ Item {
     }
 
     function focusApp(desktopEntry, appName) {
-        var keys = []
-        function add(k) {
-            if (!k) return
-            k = String(k).toLowerCase().replace(/\.desktop$/, "")
-            if (k !== "" && keys.indexOf(k) < 0) keys.push(k)
-        }
-        add(desktopEntry)
-        add(appName)
-        var entry = DesktopEntries.heuristicLookup(desktopEntry || appName || "")
-        if (entry) {
-            add(entry.id)
-            add(entry.startupClass)
-        }
-        if (keys.length === 0) return
-
-        var re = "(?i)^(" + keys.map(function (k) {
-            return k.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&")
-        }).join("|") + ")$"
-
-        if (Hyprland.usingLua)
-            Hyprland.dispatch('hl.dsp.focus({ window = "class:'
-                              + re.replace(/\\/g, "\\\\") + '" })')
-        else
-            Hyprland.dispatch("focuswindow class:" + re)
+        AppFocus.focusApp(desktopEntry, appName)
     }
 
     function activate(n) {
@@ -203,6 +207,20 @@ Item {
         if (action) action.invoke()
         else n.dismiss()
         focusApp(desktopEntry, appName)
+    }
+
+    function read() {
+        var n = current
+        removeFromHistory(currentHistoryId)
+        hideTimer.stop()
+        current = null
+        island.close(ownerId)
+        if (n) n.dismiss()
+    }
+
+    Connections {
+        target: EscBridge
+        function onDismissing() { if (root.shown) root.read() }
     }
 
     function show(n) {
@@ -284,6 +302,7 @@ Item {
         onNotification: n => {
             n.tracked = true
             var historyId = root.addToHistory(n)
+            root.route()
 
             if (root.island.owner === "" || root.island.owner === "media"
                 || root.island.owner === "osd"

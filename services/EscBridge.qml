@@ -11,6 +11,7 @@ Singleton {
     readonly property bool armed: count > 0
     property bool applied: false
 
+    signal dismissing()
     signal dismissed()
 
     function hold(on) { count = Math.max(0, count + (on ? 1 : -1)) }
@@ -68,6 +69,9 @@ Singleton {
 
     IpcHandler {
         target: "toasts"
-        function dismiss(): void { root.dismissed() }
+        function dismiss(): void {
+            root.dismissing()
+            root.dismissed()
+        }
     }
 }

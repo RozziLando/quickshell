@@ -35,7 +35,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-bar"
-    WlrLayershell.keyboardFocus: panel.owner !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: panel.owner !== "" || PanelGuard.holdKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     readonly property string barEdge: Theme.barPosition
     readonly property bool vertical: Theme.barVertical
@@ -59,7 +59,7 @@ PanelWindow {
     property int hyprRounding: 0
     readonly property int windowGaps: Theme.hyprGaps ? Theme.edgeGap : hyprGaps
     readonly property int windowRounding: Theme.hyprRounding ? Theme.radius : hyprRounding
-    readonly property int concentric: Math.max(0, windowRounding + windowGaps)
+    readonly property int concentric: Math.max(0, windowRounding + Math.min(windowRounding, windowGaps))
     readonly property int ear: integratedBar && Theme.barCurves && !frameOn ? concentric : 0
     readonly property int frameRadius: Math.min(concentric, alongSize / 4)
 
@@ -149,7 +149,9 @@ PanelWindow {
     readonly property bool revealed: !holdHidden && (peek || (busy && !panel.place.solo) || (!fullscreen && (!Theme.autoHide || !hasWindows)))
     onRevealedChanged: toastHosts.forEach(function (h) {
         if (!h.active) return
-        var next = stage.placementFor(h.owner, true, h)
+        var next = h.place.forced ? stage.placementFor(h.owner, true, h, true, h.place.forced)
+            : stage.toastPlace(h.owner, h, h.lastW, h.lastH)
+        if (!next) return
         if (h.place.mode === "corner" && next.mode === "corner") h.place = next
         else if (next.mode !== "pill" || next.pill !== h.place.pill) h.move(next)
     })
@@ -461,10 +463,85 @@ PanelWindow {
             return o !== host && o.active && stage.intersects(r, o.rectFor(o.place, o.lastW, o.lastH))
         })
     }
-    function clearUnder(host, r) {
+    function clearUnder(host) {
+        var r = host.rectFor(host.place, host.lastW, host.lastH)
         toastHosts.forEach(function (o) {
-            if (o !== host && o.active && stage.intersects(r, o.rectFor(o.place, o.lastW, o.lastH))) o.close(o.owner)
+            if (!o.active || !stage.intersects(r, o.rectFor(o.place, o.lastW, o.lastH))) return
+            if (o.owner !== "notif" || !stage.relocate(o)) o.close(o.owner)
         })
+    }
+    function relocate(host) {
+        var next = toastPlace(host.owner, host, host.lastW, host.lastH)
+        if (!next || !next.forced) return false
+        host.move(next)
+        return true
+    }
+
+    property bool ignorePanel: false
+    function placeUnder(id, host) {
+        ignorePanel = true
+        var p = placementFor(id, true, host)
+        ignorePanel = false
+        return p
+    }
+
+    function otherSpots(pos) {
+        var v = pos.indexOf("bottom") === 0 ? "bottom" : "top", w = v === "top" ? "bottom" : "top"
+        var order = pos.indexOf("left") >= 0 ? ["", "-right"] : pos.indexOf("right") >= 0 ? ["", "-left"] : ["-right", "-left"]
+        return order.map(function (h) { return v + h })
+            .concat([pos.replace(v, w)], order.map(function (h) { return w + h }))
+    }
+
+    function notifPlace(id, host, w, h) {
+        var pos = toastPositionOf(host), tp = pillsBar && revealed ? toastPill(host) : null
+        if (tp && !vertical)
+            pos = barEdge + (tp.zone === "start" ? "-left" : tp.zone === "end" ? "-right" : "")
+        var blocked = !!tp && pillTakenBy(tp, hosts, host)
+        var first = blocked ? null : placementFor(id, true, host)
+        if (first && !occupied(host, host.rectFor(first, w, h))) return first
+        var spots = otherSpots(pos)
+        for (var i = 0; i < spots.length; i++) {
+            var p = placementFor(id, true, host, true, spots[i])
+            if (!occupied(host, host.rectFor(p, w, h))) return p
+        }
+        return null
+    }
+
+    function stacked(p, host, w, h) {
+        if (p.mode !== "corner") return p
+        for (var i = 0; i < 4; i++) {
+            var r = host.rectFor(p, w, h), hit = null
+            toastHosts.forEach(function (o) {
+                if (o === host || !o.active) return
+                var q = o.rectFor(o.place, o.lastW, o.lastH)
+                if (stage.intersects(r, q)) hit = q
+            })
+            if (!hit) return p
+            p[p.v] = p.v === "top" ? hit.y + hit.height + Theme.s(10) : height - hit.y + Theme.s(10)
+        }
+        return p
+    }
+
+    function toastPlace(id, host, w, h) {
+        if (id === "notif") return notifPlace(id, host, w, h)
+        var p = placeUnder(id, host)
+        if (panel.active) {
+            var clash = (p.mode === "pill" && pillTaken(p.pill, panel))
+                || intersects(host.rectFor(p, w, h), panel.rectFor(panel.place, panel.lastW, panel.lastH))
+            if (clash && !host.urgent) return null
+            if (clash) panel.close(panel.owner)
+        }
+        return stacked(p, host, w, h)
+    }
+
+    Connections {
+        target: PanelGuard
+        function onDisturbed(monitor) {
+            if (panel.owner === "") return
+            if (monitor !== "" && stage.screen && monitor === stage.screen.name) return
+            PanelGuard.release()
+            panel.close(panel.owner)
+        }
     }
 
     function edgeFused(along) {
@@ -478,10 +555,10 @@ PanelWindow {
                  ears: rimmed, earSize: rimmed ? frameRadius : 0, straight: !rimmed }
     }
 
-    function placementFor(id, toast, host, cornerOnly) {
+    function placementFor(id, toast, host, cornerOnly, forced) {
         if (toast && pillsBar && revealed && !cornerOnly) {
             var tp = toastPill(host)
-            if (tp && !pillTakenBy(tp, hosts, host)) return { mode: "pill", pill: tp }
+            if (tp && !pillTakenBy(tp, ignorePanel ? toastHosts : hosts, host)) return { mode: "pill", pill: tp }
         }
         if (toast && host !== toastHost && pillsAttached && !revealed && !cornerOnly) {
             var tpos = toastPositionOf(host)
@@ -502,18 +579,14 @@ PanelWindow {
             }
         }
         if (toast) {
-            var pos = toastPositionOf(host)
+            var pos = forced || toastPositionOf(host)
             var m = windowGaps + Theme.s(14)
             var rimNow = fullscreen ? 0 : frameSize
             var ins = { top: m + rimNow, bottom: m + rimNow, left: m + rimNow, right: m + rimNow }
             ins[barEdge] = m + (revealed ? extent : rimNow)
             var v = pos.indexOf("bottom") === 0 ? "bottom" : "top"
             var hz = pos.indexOf("left") >= 0 ? "left" : pos.indexOf("right") >= 0 ? "right" : "center"
-            toastHosts.forEach(function (o) {
-                if (o === host || !o.active || o.place.mode !== "corner" || o.place.v !== v || o.place.h !== hz) return
-                ins[v] += o.requestH + Theme.s(10)
-            })
-            return { mode: "corner", v: v, h: hz,
+            return { mode: "corner", v: v, h: hz, forced: forced || "",
                      top: ins.top, bottom: ins.bottom, left: ins.left, right: ins.right }
         }
         var hidden = !revealed
@@ -579,7 +652,10 @@ PanelWindow {
             Quickshell.execDetached(["hyprctl", "dispatch", "workspace", String(id)])
     }
 
-    mask: Region {
+    mask: PanelGuard.noPointer ? noInput : inputArea
+    Region { id: noInput }
+    Region {
+        id: inputArea
         item: barHit
         Region { item: panel.active || panel.shownBox ? panel.frameItem : null }
         Region { item: toastHost.active ? toastHost.frameItem : null }
@@ -663,6 +739,7 @@ PanelWindow {
                         height: frameShape.height - frameShape.ins.top - frameShape.ins.bottom + 2 * frameShape.band
                         radius: frameShape.hole + frameShape.band
                         readonly property real flat: frameShape.band
+                            + frameShape.hole * Math.max(0, Math.min(1, stage.slide / (stage.extent + Theme.s(8))))
                         readonly property bool squareTop: stage.pillsAttached && stage.barEdge === "top"
                         readonly property bool squareBottom: stage.pillsAttached && stage.barEdge === "bottom"
                         readonly property bool squareLeft: stage.pillsAttached && stage.barEdge === "left"

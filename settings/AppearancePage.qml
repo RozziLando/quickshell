@@ -434,6 +434,14 @@ SettingsPage {
         checked: Theme.barFrame
     }
 
+    ToggleRow {
+        visible: Theme.barMode && Theme.barFrame && Quickshell.screens.length > 1
+        title: "Frame on every monitor"
+        info: "The screen frame on the other monitors too."
+        key: "frameAllScreens"
+        checked: Theme.frameAllScreens
+    }
+
     SliderRow {
         visible: Theme.barMode && (Theme.barStyle === "floating" || Theme.barStyle === "attached")
         title: "Bar width"

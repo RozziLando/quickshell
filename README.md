@@ -167,7 +167,7 @@ laptops), updates never touch it, and deleting it restores the defaults.
 | `barStyle` | `"floating"`, `"attached"`, `"integrated"`, `"transparent"`, `"pills"`, `"pillsAttached"` |
 | `barPosition` | `"top"`, `"bottom"`, `"left"`, `"right"` |
 | `barItems` | `{ "start": [], "center": [], "end": [] }` with `clock`, `workspaces`, `logo`, `search`, `themes`, `power`, `audio`, `network`, `bluetooth`, `display`, `sysmon`, `notifications`; `split1`, `split2`… start a new pill |
-| `barFused`, `barCurves`, `barFrame` | `true` / `false` |
+| `barFused`, `barCurves`, `barFrame`, `frameAllScreens` | `true` / `false` |
 | `barLength` | 20–100 (% of the edge) |
 | `edgeGap`, `cornerRadius` | 0–30 |
 | `hyprGaps`, `hyprRounding` | `true` / `false`: keep Hyprland gaps and rounding in sync |

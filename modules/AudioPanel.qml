@@ -81,6 +81,7 @@ Item {
                 anchors.margins: root.u(14)
                 sizeFactor: 0.9
                 active: root.shown
+                onOpened: root.island.close(root.ownerId)
             }
         }
 

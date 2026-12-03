@@ -149,7 +149,7 @@ Item {
     }
 
     HyprlandFocusGrab {
-        windows: root.QsWindow.window ? [root.QsWindow.window] : []
+        windows: root.QsWindow.window ? [root.QsWindow.window].concat(root.island.extraGrab || []) : []
         active: root.grabActive
         onCleared: {
             if (resizeGuard.running) return

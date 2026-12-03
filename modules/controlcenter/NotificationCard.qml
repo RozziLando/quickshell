@@ -116,8 +116,10 @@ Card {
                 anchors.fill: parent
                 hoverEnabled: true
                 onClicked: {
-                    card.notifications.focusApp(entry.desktopEntry, entry.app)
-                    card.activated()
+                    var c = card
+                    c.notifications.focusApp(entry.desktopEntry, entry.app)
+                    c.notifications.history.remove(entry.index)
+                    c.activated()
                 }
             }
 

@@ -31,6 +31,7 @@ Singleton {
         : ["attached", "floating", "integrated", "transparent", "pills", "pillsAttached"].indexOf(data.barStyle) >= 0 ? data.barStyle : "floating"
     readonly property bool barCurves: data.barCurves !== false
     readonly property bool barFrame: ((barStyle === "integrated" && barCurves) || barStyle === "pillsAttached") && data.barFrame === true
+    readonly property bool frameAllScreens: data.frameAllScreens !== false
     readonly property bool barPills: barStyle === "pills" || barStyle === "pillsAttached"
     readonly property bool barFused: data.barFused !== false && barStyle !== "transparent" && !barPills
     readonly property real barLength: Math.max(20, Math.min(100, Number(data.barLength) || 100)) / 100
@@ -233,6 +234,7 @@ Singleton {
             property string layout: "bar"
             property string barStyle: "pills"
             property bool barFrame: false
+            property bool frameAllScreens: true
             property bool barCurves: false
             property bool barFused: true
             property real barLength: 100

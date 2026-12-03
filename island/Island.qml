@@ -56,6 +56,8 @@ PanelWindow {
     }
 
     default property alias content: contentHost.data
+    readonly property Item holder: contentHost
+    property var extraGrab: []
 
     readonly property int idleW: floating ? Theme.s(112)
         : minimal && !revealed ? Theme.s(150) : Theme.s(172)
@@ -175,7 +177,10 @@ PanelWindow {
     readonly property int reservedHeight: topGap + idleH
     exclusiveZone: !fullscreen && !concealed && (!autoHide || peek) ? reservedHeight : 0
 
-    mask: Region {
+    mask: PanelGuard.noPointer ? noInput : inputArea
+    Region { id: noInput }
+    Region {
+        id: inputArea
         item: pill
         Region { item: win.peek ? peekLeft : null }
         Region { item: win.peek ? peekRight : null }
@@ -188,8 +193,8 @@ PanelWindow {
     }
 
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: wantsKeyboard || (owner !== "" && owner === grabOwner) ? WlrKeyboardFocus.Exclusive
-                               : owner !== "" ? WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: wantsKeyboard || PanelGuard.holdKeys || (owner !== "" && owner === grabOwner) ? WlrKeyboardFocus.Exclusive
+                               : panelOpen ? WlrKeyboardFocus.OnDemand
                                : WlrKeyboardFocus.None
 
     Item {
@@ -379,7 +384,7 @@ PanelWindow {
         HoverHandler {
             id: hoverHandler
             onHoveredChanged: {
-                if (hovered && Theme.hoverControl && !win.minimal && win.owner === "") hoverOpen.restart()
+                if (hovered && Theme.hoverControl && !win.minimal && win.owner === "" && !PanelGuard.fresh()) hoverOpen.restart()
                 else hoverOpen.stop()
             }
         }
@@ -528,6 +533,16 @@ PanelWindow {
 
     property string grabOwner: ""
     readonly property bool toastShown: (owner === "notif" || owner === "osd" || owner === "media") && owner !== grabOwner
+    readonly property bool panelOpen: owner !== "" && !toastShown
+    Connections {
+        target: PanelGuard
+        function onDisturbed(monitor) {
+            if (!win.panelOpen) return
+            if (monitor !== "" && win.screen && monitor === win.screen.name) return
+            PanelGuard.release()
+            win.close(win.owner)
+        }
+    }
     onToastShownChanged: EscBridge.hold(toastShown)
     Component.onDestruction: if (toastShown) EscBridge.hold(false)
     Connections {
@@ -554,7 +569,7 @@ PanelWindow {
     }
 
     HyprlandFocusGrab {
-        windows: [win]
+        windows: [win].concat(win.extraGrab)
         active: win.grabReady && win.grabOwner !== "" && win.owner === win.grabOwner
         onCleared: if (!remapGuard.running) win.close(win.grabOwner)
     }

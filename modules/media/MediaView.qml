@@ -12,6 +12,7 @@ Item {
     function u(value) { return Theme.s(value * sizeFactor) }
 
     property bool active: visible
+    signal opened()
 
     readonly property int coverSize: u(68)
 
@@ -77,6 +78,16 @@ Item {
         id: wheelCooldown
         interval: 220
     }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: !!root.player
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                AppFocus.focusPlayer(root.player)
+                root.opened()
+            }
+        }
 
         WheelHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

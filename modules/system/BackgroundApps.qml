@@ -134,6 +134,7 @@ Rectangle {
     }
 
     function quit(app) {
+        PanelGuard.expectClose(4000)
         Quickshell.execDetached(["sh", "-c",
             'desc() { for c in $(pgrep -P "$1"); do echo "$c"; desc "$c"; done; };'
             + ' keep=" 1 ";'

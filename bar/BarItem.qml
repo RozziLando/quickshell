@@ -39,7 +39,7 @@ Item {
     HoverHandler {
         id: hover
         onHoveredChanged: {
-            if (hovered && barItem.kind === "clock" && Theme.hoverControl && barItem.clickable) hoverOpen.restart()
+            if (hovered && barItem.kind === "clock" && Theme.hoverControl && barItem.clickable && !PanelGuard.fresh()) hoverOpen.restart()
             else hoverOpen.stop()
         }
     }

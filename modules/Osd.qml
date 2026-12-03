@@ -7,8 +7,10 @@ import qs.widgets
 Item {
     id: root
     required property var island
-    width: shown ? parent.width : openWidth
-    height: shown ? parent.height : openHeight
+    readonly property bool inBar: "stage" in island
+    readonly property bool shrinking: lingering && inBar && !island.plainMode
+    width: shown || shrinking ? parent.width : openWidth
+    height: shown || shrinking ? parent.height : openHeight
 
     readonly property string ownerId: "osd"
     readonly property bool shown: island.owner === ownerId
@@ -70,17 +72,19 @@ Item {
             if (kind === "display" && !Brightness.displayAvailable) return
             if (kind === "keyboard" && !Brightness.keyboardAvailable) return
             if (kind !== "volume") Brightness.poke()
-            root.show(kind)
+            root.show(kind, true)
         }
     }
 
-    function show(which) {
+    function show(which, urgent) {
         if (!ready) return
         var o = island.owner
-        if (o !== "" && o !== ownerId && o !== "media" && o !== "notif") return
+        if (!urgent && o !== "" && o !== ownerId && (island.panelOpen || (o !== "media" && o !== "notif"))) return
 
         kind = which
+        if (inBar) island.urgent = urgent === true
         island.open(ownerId, openWidth, openHeight)
+        if (inBar) island.urgent = false
         hideTimer.restart()
     }
 
@@ -133,12 +137,12 @@ Item {
         opacity: 0
         SequentialAnimation {
             id: fadeIn
-            PauseAnimation { duration: 120 }
+            PauseAnimation { id: fadePause; duration: 120 }
             NumberAnimation { target: slider; property: "opacity"; to: 1; duration: 180 }
         }
+        NumberAnimation { id: fadeOut; target: slider; property: "opacity"; to: 0; duration: 160 }
     }
 
-    readonly property bool inBar: "stage" in island
     property bool lingering: false
     Timer {
         id: lingerEnd
@@ -148,14 +152,17 @@ Item {
     onShownChanged: {
         if (shown) {
             lingerEnd.stop()
+            fadeOut.stop()
             lingering = false
             if (slider.opacity < 1) {
-                slider.opacity = 0
+                fadePause.duration = slider.opacity > 0 ? 0 : 120
                 fadeIn.restart()
             }
         } else if (inBar && island.owner === "") {
+            fadeIn.stop()
             lingering = true
             lingerEnd.restart()
+            if (shrinking) fadeOut.restart()
         } else {
             fadeIn.stop()
             slider.opacity = 0
