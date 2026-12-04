@@ -48,7 +48,9 @@ Singleton {
             + '  echo "mode archive";'
             + '  echo "local $(head -n 1 "$d/VERSION" 2>/dev/null)";'
             + ' fi;'
-            + ' r=$(curl -fsS --connect-timeout 8 --max-time 15 -H "Accept: application/vnd.github.sha"'
+            + ' r=$(curl -fsSL --connect-timeout 8 --max-time 15 "https://github.com/$repo.git/info/refs?service=git-upload-pack" 2>/dev/null'
+            + '  | tr "\\000" "\\n" | sed -n "s|^....\\([0-9a-f]\\{40\\}\\) refs/heads/$branch\$|\\1|p" | head -n 1);'
+            + ' [ -n "$r" ] || r=$(curl -fsS --connect-timeout 8 --max-time 15 -H "Accept: application/vnd.github.sha"'
             + '  "https://api.github.com/repos/$repo/commits/$branch" 2>/dev/null);'
             + ' echo "remote $r";'
             + ' if [ -n "$r" ] && [ -d "$d/.git" ]; then'
@@ -76,6 +78,7 @@ Singleton {
                 root.contained = contained
                 root.checked = true
                 root.checking = false
+                if (remote === "") root.lastCheck = 0
                 if (root.state === "error" && !root.available) {
                     root.state = "idle"
                     root.message = ""
