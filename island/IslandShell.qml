@@ -31,7 +31,7 @@ Scope {
         Launcher { id: launcherModule; island: mainIsland }
         MediaPlayer { id: mediaModule; island: mainIsland }
         AudioPanel { id: audioModule; island: mainIsland }
-        SystemMonitorPanel { id: sysmonModule; island: mainIsland }
+        SystemMonitorPanel { id: sysmonModule; island: mainIsland; warm: mainIsland.rightHovered }
         ClockPanel { id: clockPanelModule; island: mainIsland }
         Osd { island: mainIsland }
         PowerMenu { id: powerModule; island: mainIsland; lock: root.lock }

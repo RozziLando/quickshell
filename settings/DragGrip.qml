@@ -1,5 +1,4 @@
 import QtQuick
-import qs.services
 
 MouseArea {
     id: grip

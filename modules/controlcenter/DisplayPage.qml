@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.services
@@ -113,6 +112,8 @@ SubPage {
             position: m.x + "x" + m.y,
             scale: String(m.scale),
             transform: m.transform || 0,
+            bitdepth: /2101010/.test(m.currentFormat || "") ? 10 : 0,
+            cm: m.colorManagementPreset && m.colorManagementPreset !== "srgb" ? m.colorManagementPreset : "",
             mirror: mirrorOf(m)
         }
     }
@@ -124,13 +125,13 @@ SubPage {
             position: position,
             scale: m.disabled ? "auto" : String(m.scale),
             transform: m.transform || 0,
+            bitdepth: /2101010/.test(m.currentFormat || "") ? 10 : 0,
+            cm: m.colorManagementPreset && m.colorManagementPreset !== "srgb" ? m.colorManagementPreset : "",
             mirror: mirror || ""
         }
     }
 
     function off(m) { return { output: m.name, disabled: true } }
-
-    function apply(specs) { DisplayGuard.apply(specs) }
 
     Connections {
         target: DisplayGuard

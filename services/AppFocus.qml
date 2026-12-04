@@ -67,8 +67,8 @@ Singleton {
                 var job = root.running, nl = text.indexOf("\n"), clients
                 root.running = null
                 Qt.callLater(root.run)
-                if (!job || nl < 0) return
-                try { clients = JSON.parse(text.substring(nl + 1)) } catch (e) { return }
+                if (!job) return
+                try { clients = JSON.parse(text.substring(nl + 1)) } catch (e) { clients = [] }
                 var pids = text.substring(0, nl).trim().split(/\s+/).filter(function (p) { return p !== "" })
                 var c = root.pick(clients, pids, job.keys, job.title)
                 if (c) root.focusAddress(c.address)

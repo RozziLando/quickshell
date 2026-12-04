@@ -32,27 +32,20 @@ Item {
         }
     }
 
-    Connections {
-        target: root.island
-        function onHoveredChanged() {
-            if (root.island.hovered)
-                closeTimer.stop()
-            else if (root.shown && !peekTimer.running)
-                closeTimer.restart()
-        }
-    }
-
-    Timer {
-        id: closeTimer
+    HoverClose {
+        id: hoverClose
+        island: root.island
+        shown: root.shown
         interval: 250
-        onTriggered: root.island.close(root.ownerId)
+        paused: peekTimer.running
+        onExpired: root.island.close(root.ownerId)
     }
 
     function peek() {
         if (!player) return
         if (island.owner !== "" && island.owner !== ownerId && !island.panelOpen) return
 
-        closeTimer.stop()
+        hoverClose.stop()
         if ("urgent" in island) island.urgent = true
         island.open(ownerId, openWidth, openHeight)
         if ("urgent" in island) island.urgent = false
@@ -73,7 +66,7 @@ Item {
             return
         }
         peekTimer.stop()
-        closeTimer.stop()
+        hoverClose.stop()
         island.open(ownerId, openWidth, openHeight, true)
         island.grabOwner = ownerId
     }

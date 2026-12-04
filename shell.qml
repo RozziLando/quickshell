@@ -13,6 +13,7 @@ ShellRoot {
 
     readonly property string memoryTuning: "narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0,background_thread:false"
     readonly property bool tuned: !!Quickshell.env("MALLOC_CONF") || !!Quickshell.env("QS_NO_RESPAWN")
+        || Quickshell.env("SYSTEMD_EXEC_PID") === String(Quickshell.processId)
 
     Component.onCompleted: {
         if (tuned) return
@@ -45,6 +46,11 @@ ShellRoot {
             readonly property var osdKeys: OsdKeys
             readonly property var settings: Settings
             readonly property var updater: Updater
+
+            Process {
+                running: true
+                command: ["sh", "-c", 'sleep 8; exec nice -n 15 sh "$1"', "sh", Quickshell.shellPath("scripts/post-update.sh")]
+            }
 
             SettingsWindow {}
 

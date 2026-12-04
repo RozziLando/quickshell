@@ -7,8 +7,9 @@ MODE=install
 case "${1:-}" in
     --pack) MODE=pack ;;
     --list) MODE=list ;;
+    --update) MODE=update ;;
     "") ;;
-    *) echo "usage: scripts/vscode.sh [--pack | --list]"; exit 1 ;;
+    *) echo "usage: scripts/vscode.sh [--pack | --list | --update]"; exit 1 ;;
 esac
 
 NATIVE="code code-insiders codium codium-insiders vscodium vscodium-insiders code-oss
@@ -54,8 +55,17 @@ if [ "$MODE" = list ]; then
 fi
 if [ -z "$EDITORS" ] && [ "$MODE" = install ]; then
     echo "No editor found (VS Code, VSCodium, Code - OSS, Cursor, Windsurf...): nothing to do."
-    echo "Install vscode/quickshell-theme-sync/*.vsix by hand (see README)."
+    echo "To install it by hand: scripts/vscode.sh --pack (see README)."
     exit 1
+fi
+
+if [ "$MODE" = update ]; then
+    KEEP=""
+    for c in $EDITORS; do
+        run_editor "$c" --list-extensions 2>/dev/null | grep -qix local.quickshell-theme-sync && KEEP="$KEEP $c"
+    done
+    EDITORS=$KEEP
+    [ -n "$EDITORS" ] || exit 0
 fi
 
 field() {
@@ -116,9 +126,13 @@ else
     exit 1
 fi
 rm -f "$EXT"/*.vsix
+if [ "$MODE" = pack ]; then
+    mv "$TMP/new.vsix" "$VSIX"
+    echo "packed ${VSIX#"$SRC"/}"
+    exit 0
+fi
+VSIX="$TMP/$ID-$VERSION.vsix"
 mv "$TMP/new.vsix" "$VSIX"
-echo "packed ${VSIX#"$SRC"/}"
-[ "$MODE" = pack ] && exit 0
 
 FAILED=0
 for CODE in $EDITORS; do
@@ -128,7 +142,7 @@ for CODE in $EDITORS; do
     else
         echo "  ! $CODE: could not install $ID:"
         sed 's/^/      /' "$TMP/log"
-        echo "    install it by hand: ${VSIX#"$SRC"/} (see README)"
+        echo "    install it by hand: scripts/vscode.sh --pack (see README)"
         FAILED=1
     fi
 done

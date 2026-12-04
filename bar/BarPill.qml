@@ -49,6 +49,7 @@ Item {
         y: -m
         width: capsule.width + 2 * m
         height: capsule.height + 2 * m
+        visible: !capsule.stage.mergedPills
         opacity: capsule.bloomed ? 0 : 1
         layer.enabled: Theme.shadowEnabled && visible && capsule.stage.pillsAttached
         layer.effect: SoftGlow { drop: capsule.stage.pillsAttached }
@@ -81,6 +82,17 @@ Item {
             flushStart: capsule.zone === "start"
             flushEnd: capsule.zone === "end"
         }
+    }
+
+    EdgeShape {
+        parent: capsule.stage.mergedPills ? capsule.stage.mergedHost : capsule
+        visible: capsule.stage.mergedPills && !capsule.bloomed
+        stage: capsule.stage
+        merged: true
+        box: capsule.stage.mergedPills ? capsule.stage.pillRectOf(capsule) : Qt.rect(0, 0, 0, 0)
+        radius: Theme.radius
+        flushStart: capsule.zone === "start"
+        flushEnd: capsule.zone === "end"
     }
 
     Grid {

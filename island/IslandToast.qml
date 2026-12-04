@@ -16,6 +16,7 @@ PanelWindow {
     readonly property int inset: Theme.edgeGap + Theme.s(14)
 
     function anchorHovered(owner) { return false }
+    function pillRectOf(pill) { return Qt.rect(0, 0, 0, 0) }
     function pillRoom(pill) { return { before: 0, after: 0 } }
     function toastPlace(id, popup, w, h) {
         return { mode: "corner", v: "top", h: "right", top: inset, bottom: inset, left: inset, right: inset }
@@ -35,9 +36,6 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    readonly property bool toastShown: host.active
-    onToastShownChanged: EscBridge.hold(toastShown)
-    Component.onDestruction: if (toastShown) EscBridge.hold(false)
     Connections {
         target: EscBridge
         function onDismissed() { if (host.owner !== "") host.close(host.owner) }

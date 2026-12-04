@@ -1,5 +1,6 @@
 #!/bin/sh
 set -u
+unset MALLOC_CONF QS_NO_RESPAWN
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-wallpaper"
 has() { command -v "$1" >/dev/null 2>&1; }

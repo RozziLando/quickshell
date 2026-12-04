@@ -45,8 +45,8 @@ Singleton {
             'mkdir -p "$3" || exit 1; f="$3/$2";'
             + ' if [ ! -s "$f" ]; then'
             + '  command -v curl >/dev/null 2>&1 || exit 1;'
-            + '  curl -fsSL --max-time 15 -o "$f.part" "$1" && mv -f "$f.part" "$f" || { rm -f "$f.part"; exit 1; };'
-            + '  ls -t "$3" | tail -n +61 | while IFS= read -r o; do rm -f "$3/$o"; done;'
+            + '  curl -fsSL --proto =http,https --max-time 15 -o "$f.part" "$1" && mv -f "$f.part" "$f" || { rm -f "$f.part"; exit 1; };'
+            + '  find "$3" -type f -mtime +7 -delete 2>/dev/null;'
             + ' fi; touch "$f"',
             "sh", current, key(current), dir]
         fetch.running = true

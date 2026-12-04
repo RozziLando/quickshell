@@ -40,21 +40,12 @@ Item {
         else open()
     }
 
-    Connections {
-        target: root.island
-        function onHoveredChanged() {
-            if (root.island.hovered) closeTimer.stop()
-            else if (root.shown) closeTimer.restart()
-        }
-    }
-
-    Timer {
-        id: closeTimer
+    HoverClose {
+        island: root.island
+        shown: root.shown
         interval: 400
-        onTriggered: {
-            if (audioPage.busy) restart()
-            else root.island.close(root.ownerId)
-        }
+        hold: audioPage.busy
+        onExpired: root.island.close(root.ownerId)
     }
 
     Item {

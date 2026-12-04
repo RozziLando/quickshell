@@ -20,10 +20,41 @@ Singleton {
             if (devices[i].type === DeviceType.Wifi) return true
         return false
     }
+    readonly property bool wiredConnected: {
+        var devices = Networking.devices.values
+        for (var i = 0; i < devices.length; i++)
+            if (devices[i].type === DeviceType.Wired && devices[i].connected) return true
+        return false
+    }
+    readonly property var wifiNetwork: {
+        var devices = Networking.devices.values
+        for (var i = 0; i < devices.length; i++) {
+            if (devices[i].type !== DeviceType.Wifi) continue
+            var nets = devices[i].networks.values
+            for (var j = 0; j < nets.length; j++) if (nets[j].connected) return nets[j]
+        }
+        return null
+    }
+    function wifiLevel(network) {
+        if (!network) return 0
+        var s = network.signalStrength
+        if (s > 1) s = s / 100
+        return s > 0.66 ? 3 : s > 0.33 ? 2 : 1
+    }
+    readonly property real batteryLevel: {
+        if (!laptop) return 0
+        var p = battery.percentage
+        return Math.max(0, Math.min(1, p > 1 ? p / 100 : p))
+    }
+    readonly property bool plugged: laptop && !UPower.onBattery
+
+    property real levelTouched: 0
+    function touchLevel() { levelTouched = Date.now() }
+    function levelHeld() { return Date.now() - levelTouched < 600 }
+
     readonly property bool hasDisplay: laptop || Brightness.displayPath !== "" || (Theme.displayOnDesktop && Brightness.ddc)
     readonly property bool hasKeyboardLight: laptop && Brightness.keyboardAvailable
 
-    property bool powerDaemon: false
     property bool hasPowerProfiles: false
     function recheckPower() { if (!powerCheck.running) powerCheck.running = true }
     Process {
@@ -36,14 +67,13 @@ Singleton {
             + ' || gdbus introspect --system --dest net.hadess.PowerProfiles'
             + ' --object-path /net/hadess/PowerProfiles >/dev/null 2>&1']
         onExited: code => {
-            root.powerDaemon = code === 0
             root.hasPowerProfiles = code === 0
         }
     }
 
     LazyLoader {
         id: powerBridge
-        active: root.powerDaemon
+        active: root.hasPowerProfiles
         PowerBridge {}
     }
 
@@ -334,6 +364,16 @@ Singleton {
             })
         }
         return { start: clean(start), center: clean(center), end: clean(end) }
+    }
+
+    readonly property var barHidden: {
+        var raw = Theme.barItems || {}
+        function hidden(list) {
+            return (root.toList(list) || []).filter(function (k) {
+                return root.barKinds.indexOf(k) >= 0 && !root.barAvailable(k)
+            })
+        }
+        return { start: hidden(raw.start), center: hidden(raw.center), end: hidden(raw.end) }
     }
 
     function isSplit(k) { return /^split\d+$/.test(String(k)) }

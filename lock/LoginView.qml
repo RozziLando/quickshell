@@ -29,13 +29,14 @@ Item {
 
     property real sizeFactor: 0.65
 
-    readonly property var referenceScreen: {
-        var list = Quickshell.screens
-        for (var i = 0; i < list.length; i++)
-            if (Theme.isMonitor(list[i])) return list[i]
-        for (i = 0; i < list.length; i++)
-            if (/^(eDP|LVDS|DSI)/.test(list[i].name)) return list[i]
-        return list.length > 0 ? list[0] : null
+    readonly property var referenceScreen: Theme.mainScreen
+    readonly property size largestScreen: {
+        var w = 0, h = 0
+        Quickshell.screens.forEach(function (s) {
+            w = Math.max(w, s.width * s.devicePixelRatio)
+            h = Math.max(h, s.height * s.devicePixelRatio)
+        })
+        return Qt.size(Math.ceil(w) || 1920, Math.ceil(h) || 1080)
     }
     readonly property real referenceLong: referenceScreen ? Math.max(referenceScreen.width, referenceScreen.height) : Math.max(width, height)
     readonly property real referenceShort: referenceScreen ? Math.min(referenceScreen.width, referenceScreen.height) : Math.min(width, height)
@@ -70,9 +71,9 @@ Item {
         }
     }
     Timer {
-        interval: 400
+        interval: 700
         repeat: true
-        running: root.visible && capsViews.count > 0
+        running: root.visible && root.showLogin && capsViews.count > 0
         onTriggered: {
             for (var i = 0; i < capsViews.count; i++) capsViews.objectAt(i).reload()
         }
@@ -99,11 +100,13 @@ Item {
             id: bg
             anchors.fill: parent
             source: root.blurred ? "" : root.backgroundSource
+            sourceSize: root.largestScreen
             fillMode: Image.PreserveAspectCrop
             cache: false
             asynchronous: false
             mipmap: true
             visible: !root.blurred
+            onStatusChanged: if (status === Image.Ready) behindLater.restart()
         }
 
         Image {
@@ -116,6 +119,7 @@ Item {
             asynchronous: false
             smooth: true
             visible: false
+            onStatusChanged: if (status === Image.Ready) behindLater.restart()
         }
 
         MultiEffect {
@@ -137,12 +141,10 @@ Item {
         }
     }
 
-    property date now: new Date()
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.visible
-        onTriggered: root.now = new Date()
+    readonly property date now: clock.date
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
     }
 
     Text {
@@ -159,9 +161,16 @@ Item {
         font.family: Theme.fontFamily
     }
 
+    Timer {
+        id: behindLater
+        interval: 50
+        onTriggered: behind.refresh()
+    }
+
     Item {
         id: timeBox
         visible: root.showLogin
+        onVisibleChanged: if (visible) behindLater.restart()
         x: Math.round((parent.width - width) / 2)
         y: dateText.y + dateText.height - root.v(6)
         width: digits.implicitWidth
@@ -192,7 +201,12 @@ Item {
             visible: false
             sourceItem: backdrop
             sourceRect: Qt.rect(timeBox.x, timeBox.y, timeBox.width, timeBox.height)
-            live: true
+            live: false
+            function refresh() { if (timeBox.visible) scheduleUpdate() }
+            Component.onCompleted: refresh()
+            onWidthChanged: refresh()
+            onHeightChanged: refresh()
+            onSourceRectChanged: refresh()
         }
 
         MultiEffect {
@@ -366,11 +380,10 @@ Item {
         spacing: root.v(12)
 
         Repeater {
-            model: [
-                { id: "sleep", label: "Sleep", icon: "sleep" },
+            model: (Theme.sleepEnabled ? [{ id: "sleep", label: "Sleep", icon: "sleep" }] : []).concat([
                 { id: "reboot", label: "Restart", icon: "reboot" },
                 { id: "poweroff", label: "Shut Down", icon: "power" }
-            ]
+            ])
 
             delegate: Column {
                 id: action

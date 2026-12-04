@@ -140,8 +140,7 @@ Item {
     property int lastH: 0
 
     readonly property bool active: owner !== ""
-    readonly property string attach: place.mode === "fused" ? stage.barEdge
-                                   : place.mode === "top" ? "top" : "none"
+    readonly property string attach: place.mode === "fused" ? stage.barEdge : "none"
     readonly property bool alongX: attach === "top" || attach === "bottom"
     readonly property int fillet: attach !== "none" ? Math.round(Theme.s(22) * Theme.roundness) : 0
 
@@ -222,33 +221,24 @@ Item {
     }
     readonly property bool bloomAnimate: pillMode && (active || pillClosing)
 
-    readonly property rect pillRect: {
-        var p = place.pill
-        if (!pillMode || !p || !stage || typeof p.mapToItem !== "function") return Qt.rect(0, 0, 0, 0)
-        var dep = p.x + p.y + p.width + p.height + (p.shift || 0) + stage.barRect.x + stage.barRect.y
-        if (p.parent) dep += p.parent.x + p.parent.y
-        if (p.parent && p.parent.parent) dep += p.parent.parent.x + p.parent.parent.y
-        var q = p.mapToItem(stage.contentItem, 0, 0)
-        return Qt.rect(q.x, q.y, p.width, p.height)
-    }
+    readonly property rect pillRect: pillMode && stage ? stage.pillRectOf(place.pill) : Qt.rect(0, 0, 0, 0)
 
     readonly property rect pillBox: {
         var p = pillRect, w = lastW, h = lastH, e = stage ? stage.barEdge : "top"
-        var keep = !!place.keep
         var room = !place.pill ? { before: 0, after: 0 } : stage.pillRoom(place.pill)
         var gapAlong = stage.gap
         if (e === "top" || e === "bottom") {
             var lo = room.before > 0 ? gapAlong + room.before : margin
             var hi = stageW - (room.after > 0 ? gapAlong + room.after : margin)
             var x = Math.max(lo, Math.min(hi - w, p.x + p.width / 2 - w / 2))
-            if (e === "top") return Qt.rect(x, keep ? p.y + p.height : p.y, w, h)
-            return Qt.rect(x, keep ? p.y - h : p.y + p.height - h, w, h)
+            if (e === "top") return Qt.rect(x, p.y, w, h)
+            return Qt.rect(x, p.y + p.height - h, w, h)
         }
         var lo2 = room.before > 0 ? gapAlong + room.before : margin
         var hi2 = stageH - (room.after > 0 ? gapAlong + room.after : margin)
         var y = Math.max(lo2, Math.min(hi2 - h, p.y + p.height / 2 - h / 2))
-        if (e === "left") return Qt.rect(keep ? p.x + p.width : p.x, y, w, h)
-        return Qt.rect(keep ? p.x - w : p.x + p.width - w, y, w, h)
+        if (e === "left") return Qt.rect(p.x, y, w, h)
+        return Qt.rect(p.x + p.width - w, y, w, h)
     }
 
     readonly property rect bloomFull: {
@@ -287,15 +277,7 @@ Item {
             host.ghostPill = null
         }
     }
-    readonly property rect ghostPillRect: {
-        var p = ghostPill
-        if (!p || !stage || typeof p.mapToItem !== "function") return ghostStart
-        var dep = p.x + p.y + p.width + p.height + (p.shift || 0) + stage.barRect.x + stage.barRect.y
-        if (p.parent) dep += p.parent.x + p.parent.y
-        if (p.parent && p.parent.parent) dep += p.parent.parent.x + p.parent.parent.y
-        var q = p.mapToItem(stage.contentItem, 0, 0)
-        return Qt.rect(q.x, q.y, p.width, p.height)
-    }
+    readonly property rect ghostPillRect: ghostPill && stage ? stage.pillRectOf(ghostPill) : ghostStart
     readonly property rect ghostRect: {
         var a = ghostStart, b = ghostPillRect, k = gp
         return Qt.rect(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k,
@@ -344,15 +326,6 @@ Item {
     readonly property real pillRadius: stage && stage.pillsAttached ? Theme.radius : Theme.round(Math.min(pillRect.width, pillRect.height))
     readonly property real bloomRadius: active && pillMode ? cornerRadius : pillRadius
     readonly property bool bloomShown: bloomAnimate
-    readonly property rect bloomFrame: {
-        var r = bloomRect, p = pillRect, e = stage ? stage.barEdge : "top"
-        if (!place.keep) return r
-        if (e === "top") return Qt.rect(r.x, p.y + p.height, r.width, Math.max(0, r.y + r.height - p.y - p.height))
-        if (e === "bottom") return Qt.rect(r.x, r.y, r.width, Math.max(0, p.y - r.y))
-        if (e === "left") return Qt.rect(p.x + p.width, r.y, Math.max(0, r.x + r.width - p.x - p.width), r.height)
-        return Qt.rect(r.x, r.y, Math.max(0, p.x - r.x), r.height)
-    }
-
     readonly property bool cornerMode: place.mode === "corner"
     property real cornerTop: cornerMode ? place.top : 0
     property real cornerBottom: cornerMode ? place.bottom : 0
@@ -490,10 +463,10 @@ Item {
 
     Item {
         id: frame
-        x: host.pillMode ? host.bloomFrame.x : host.attach === "none" ? plain.x : host.boxX
-        y: host.pillMode ? host.bloomFrame.y : host.attach === "none" ? plain.y : host.boxY
-        width: host.pillMode ? host.bloomFrame.width : host.attach === "none" ? plain.width : host.animW
-        height: host.pillMode ? host.bloomFrame.height : host.attach === "none" ? plain.height : host.animH
+        x: host.pillMode ? host.bloomRect.x : host.attach === "none" ? plain.x : host.boxX
+        y: host.pillMode ? host.bloomRect.y : host.attach === "none" ? plain.y : host.boxY
+        width: host.pillMode ? host.bloomRect.width : host.attach === "none" ? plain.width : host.animW
+        height: host.pillMode ? host.bloomRect.height : host.attach === "none" ? plain.height : host.animH
         visible: host.pillMode ? host.bloomShown : host.attach === "none" ? plain.opacity > 0 : host.shownBox
         opacity: host.plainMode ? plain.opacity : 1
         transform: [

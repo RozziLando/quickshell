@@ -80,8 +80,14 @@ function validTheme(file) {
     return ok;
 }
 
+function themeKey() {
+    if (!vscode.workspace.getConfiguration("window").get("autoDetectColorScheme")) return "colorTheme";
+    const kind = vscode.window.activeColorTheme.kind;
+    return kind === vscode.ColorThemeKind.Light ? "preferredLightColorTheme" : "preferredDarkColorTheme";
+}
+
 function colorTheme() {
-    return vscode.workspace.getConfiguration("workbench").get("colorTheme");
+    return vscode.workspace.getConfiguration("workbench").get(themeKey());
 }
 
 async function setColorTheme(label) {
@@ -91,7 +97,7 @@ async function setColorTheme(label) {
         if (colorTheme() === label) return;
     }
     await vscode.workspace.getConfiguration("workbench")
-        .update("colorTheme", label, vscode.ConfigurationTarget.Global);
+        .update(themeKey(), label, vscode.ConfigurationTarget.Global);
 }
 
 function activate(context) {
@@ -146,7 +152,7 @@ function activate(context) {
         timer = setTimeout(() => {
             const f = forced;
             forced = false;
-            sync(f).catch(() => {});
+            sync(f).catch(() => { lastId = null; });
         }, delay === undefined ? 60 : delay);
     };
 

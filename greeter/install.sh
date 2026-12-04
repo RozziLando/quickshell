@@ -106,6 +106,23 @@ if [ -z "$WALLPAPER" ]; then
 fi
 [ -n "$WALLPAPER" ] || WALLPAPER=$(cat "$USER_HOME/.local/state/quickshell-wallpaper" 2>/dev/null) || true
 
+KB_LAYOUT=""
+KB_VARIANT=""
+as_user() { if [ "$(id -u)" -eq 0 ]; then runuser -u "$USER_NAME" -- env XDG_RUNTIME_DIR="/run/user/$USER_UID" "$@"; else "$@"; fi; }
+hypr_option() {
+    command -v hyprctl >/dev/null 2>&1 || return 0
+    as_user hyprctl -i 0 -j getoption "input:$1" 2>/dev/null | sed -n 's/.*"str": *"\([^"]*\)".*/\1/p' | head -n 1
+}
+KB_LAYOUT=$(hypr_option kb_layout) || true
+KB_VARIANT=$(hypr_option kb_variant) || true
+if [ -z "$KB_LAYOUT" ] && command -v localectl >/dev/null 2>&1; then
+    KB_LAYOUT=$(localectl status 2>/dev/null | sed -n 's/.*X11 Layout: *//p') || true
+    KB_VARIANT=$(localectl status 2>/dev/null | sed -n 's/.*X11 Variant: *//p') || true
+fi
+case "$KB_LAYOUT" in *[!A-Za-z0-9_,-]*|"(unset)") KB_LAYOUT="" ;; esac
+case "$KB_VARIANT" in *[!A-Za-z0-9_,-]*) KB_VARIANT="" ;; esac
+export KB_LAYOUT KB_VARIANT
+
 if command -v start-hyprland >/dev/null 2>&1; then HYPR=start-hyprland; else HYPR=Hyprland; fi
 if [ -z "$MODE" ]; then
     MODE=install
@@ -216,6 +233,7 @@ say "Quickshell login screen"
 info "distribution:   $DISTRO"
 info "user:           $USER_NAME"
 info "session:        $HYPR"
+info "keyboard:       ${KB_LAYOUT:-us}${KB_VARIANT:+ ($KB_VARIANT)}"
 info "wallpaper:      ${WALLPAPER:-none found}"
 info "disabled:       ${OTHER_DMS:-no other display manager}"
 if [ "$YES" = 0 ] && [ "$DRY" = 0 ] && [ -t 0 ]; then
@@ -273,28 +291,7 @@ EOF
 run chmod 755 "$SESSION_BIN"
 write "$GREETER_BIN" <<EOF
 #!/bin/sh
-export XDG_CACHE_HOME=/tmp/greeter-cache XDG_STATE_HOME=/tmp/greeter-state
-mkdir -p "\$XDG_CACHE_HOME" "\$XDG_STATE_HOME"
-export QS_GREETER_READY="\$XDG_STATE_HOME/ready"
-blank() { printf '\033[30;40m\033[2J\033[3J\033[H\033[?25l'; }
-blank
-try=0
-while [ "\$try" -lt 3 ]; do
-    try=\$((try + 1))
-    rm -f "\$QS_GREETER_READY"
-    i=0
-    while [ "\$i" -lt 50 ] && ! ls /dev/dri/card* >/dev/null 2>&1; do sleep 0.2; i=\$((i + 1)); done
-    cage -s -d -- quickshell -p "$DEST" >"\$XDG_STATE_HOME/greeter.log" 2>&1 &
-    pid=\$!
-    i=0
-    while [ "\$i" -lt 100 ] && [ ! -e "\$QS_GREETER_READY" ] && kill -0 "\$pid" 2>/dev/null; do sleep 0.2; i=\$((i + 1)); done
-    if [ -e "\$QS_GREETER_READY" ]; then
-        wait "\$pid" && { blank; exit 0; }
-    else
-        kill "\$pid" 2>/dev/null; sleep 1; kill -9 "\$pid" 2>/dev/null; wait "\$pid" 2>/dev/null
-    fi
-    sleep 1
-done
+sh "$DEST/launch.sh" "$DEST" && exit 0
 printf '\033[0m\033[2J\033[H\033[?25h'
 command -v agreety >/dev/null 2>&1 && exec agreety --cmd "$SESSION_BIN"
 exit 1

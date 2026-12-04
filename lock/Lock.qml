@@ -22,27 +22,24 @@ Scope {
     readonly property bool enabled: Theme.lockScreen
 
     property string typedText: ""
-    readonly property string mainScreenName: {
-        var list = Quickshell.screens
-        for (var i = 0; i < list.length; i++)
-            if (Theme.isMonitor(list[i])) return list[i].name
-        for (i = 0; i < list.length; i++)
-            if (/^(eDP|LVDS|DSI)/.test(list[i].name)) return list[i].name
-        return list.length > 0 ? list[0].name : ""
-    }
+    readonly property string mainScreenName: Theme.mainScreen ? Theme.mainScreen.name : ""
 
     function lock() {
-        if (!enabled || sessionLock.locked || capture.running) return
+        if (!enabled || sessionLock.locked || captureTimeout.running) return
+        if (capture.running) {
+            engage()
+            return
+        }
         errorText = ""
         typedText = ""
         GreeterSync.sync()
         shotScreens = []
         capture.command = ["sh", "-c",
-            'sh "$1" get; shift;'
+            'd=$1; umask 077; timeout 1 sh "$2" get; shift 2;'
             + ' if [ "$1" = 1 ]; then shift;'
-            + '  for o in "$@"; do grim -t jpeg -q 85 -o "$o" "' + shotDir + '/qs-lock-$o.jpg" 2>/dev/null && echo "SHOT $o"; done;'
+            + '  for o in "$@"; do (timeout 2 grim -t jpeg -q 85 -o "$o" "$d/qs-lock-$o.jpg" 2>/dev/null && echo "SHOT $o") & done; wait;'
             + ' fi',
-            "sh", Quickshell.shellPath("scripts/wallpaper.sh"), Theme.lockBlur ? "1" : "0"]
+            "sh", shotDir, Quickshell.shellPath("scripts/wallpaper.sh"), Theme.lockBlur ? "1" : "0"]
             .concat(Quickshell.screens.map(function (sc) { return sc.name }))
         capture.running = true
         captureTimeout.restart()
@@ -83,7 +80,7 @@ Scope {
                 if (!sessionLock.locked)
                     root.shotScreens = lines.filter(function (l) { return l.indexOf("SHOT ") === 0 })
                                             .map(function (l) { return l.substring(5) })
-                root.engage()
+                if (captureTimeout.running) root.engage()
             }
         }
     }
@@ -109,7 +106,11 @@ Scope {
         errorText = ""
         pendingPassword = password
         pamNotices = []
-        pam.start()
+        if (pam.start()) return
+        pendingPassword = ""
+        typedText = ""
+        errorText = "Authentication error"
+        failed()
     }
 
     PamContext {
@@ -130,9 +131,7 @@ Scope {
         onCompleted: result => {
             root.pendingPassword = ""
             if (result === PamResult.Success) {
-                root.typedText = ""
-                sessionLock.locked = false
-                Quickshell.execDetached(["sh", "-c", 'rm -f "$1"/qs-lock-*.jpg', "sh", root.shotDir])
+                root.release()
             } else {
                 root.typedText = ""
                 root.errorText = root.pamNotices.length > 0 ? root.pamNotices.join(" ") : "Incorrect password"
@@ -145,6 +144,13 @@ Scope {
             root.errorText = "Authentication error"
             root.failed()
         }
+    }
+
+    function release() {
+        typedText = ""
+        suspendAfterLock = false
+        sessionLock.locked = false
+        Quickshell.execDetached(["sh", "-c", 'rm -f "$1"/qs-lock-*.jpg', "sh", shotDir])
     }
 
     signal failed()
@@ -241,13 +247,15 @@ Scope {
     Process {
         id: logindWatch
         running: true
-        command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"]
+        command: ["sh", "-c", 'if command -v setpriv >/dev/null 2>&1; then set -- setpriv --pdeathsig TERM "$@"; fi; exec "$@"',
+                  "sh", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"]
         stdout: SplitParser {
             onRead: line => {
                 if (line.indexOf("PrepareForSleep (true") >= 0) root.prepareForSleep(true)
                 else if (line.indexOf("PrepareForShutdown (true") >= 0) GreeterSync.syncNow()
                 else if (line.indexOf("PrepareForSleep (false") >= 0) root.prepareForSleep(false)
                 else if (line.indexOf(".Session.Lock ") >= 0 && root.isOurSession(line)) root.lock()
+                else if (line.indexOf(".Session.Unlock ") >= 0 && root.sessionPath !== "" && root.isOurSession(line) && root.locked) root.release()
             }
         }
         onRunningChanged: if (!running) watchRestart.restart()

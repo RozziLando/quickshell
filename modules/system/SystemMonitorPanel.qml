@@ -5,6 +5,7 @@ import qs.widgets
 Item {
     id: root
     required property var island
+    property bool warm: false
     width: shown ? parent.width : openWidth
     height: shown ? parent.height : openHeight
 
@@ -27,18 +28,11 @@ Item {
         island.grabOwner = ownerId
     }
 
-    Connections {
-        target: root.island
-        function onHoveredChanged() {
-            if (root.island.hovered) closeTimer.stop()
-            else if (root.shown) closeTimer.restart()
-        }
-    }
-
-    Timer {
-        id: closeTimer
+    HoverClose {
+        island: root.island
+        shown: root.shown
         interval: 250
-        onTriggered: root.island.close(root.ownerId)
+        onExpired: root.island.close(root.ownerId)
     }
 
     onOpenHeightChanged: if (shown) island.open(ownerId, openWidth, openHeight, island.wantsKeyboard)
@@ -51,6 +45,7 @@ Item {
         sizeFactor: root.sizeFactor
         cardRadius: root.island.defaultRadius
         active: root.shown
+        warm: root.warm
 
         visible: root.shown
         FadeIn { active: root.shown; pause: 160; duration: 220 }

@@ -9,6 +9,19 @@ Singleton {
     property var pendingRevert: null
     property int countdown: 0
 
+    PersistentProperties {
+        id: persist
+        reloadableId: "displayGuard"
+        property string saved: ""
+        onReloaded: {
+            if (saved === "") return
+            try { root.pendingRevert = JSON.parse(saved) } catch (e) { return }
+            root.countdown = 15
+            timer.restart()
+        }
+    }
+    onPendingRevertChanged: persist.saved = pendingRevert === null ? "" : JSON.stringify(pendingRevert)
+
     signal applied()
 
     function apply(specs) {
@@ -22,7 +35,9 @@ Singleton {
                 return 'hl.monitor({ output = "' + s.output + '", mode = "' + s.mode
                     + '", position = "' + s.position + '", scale = "' + s.scale
                     + '", transform = ' + (s.transform || 0)
-                    + ', mirror = "' + (s.mirror || "") + '", disabled = false })'
+                    + ', mirror = "' + (s.mirror || "") + '"'
+                    + (s.bitdepth ? ", bitdepth = " + s.bitdepth : "") + (s.cm ? ', cm = "' + s.cm + '"' : "")
+                    + ', disabled = false })'
             }).join("\n")]
         } else {
             cmd = ["hyprctl", "--batch", specs.map(function (s) {
@@ -30,6 +45,7 @@ Singleton {
                 return "keyword monitor " + s.output + "," + s.mode + "," + s.position
                     + "," + s.scale + ",transform," + (s.transform || 0)
                     + (s.mirror ? ",mirror," + s.mirror : "")
+                    + (s.bitdepth ? ",bitdepth," + s.bitdepth : "") + (s.cm ? ",cm," + s.cm : "")
             }).join(" ; ")]
         }
         Quickshell.execDetached(cmd)

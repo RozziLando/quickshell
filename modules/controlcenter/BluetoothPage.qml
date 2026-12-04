@@ -15,7 +15,7 @@ SubPage {
     readonly property bool btOn: !!(adapter && adapter.enabled)
 
     Binding {
-        when: page.adapter !== null
+        when: page.adapter !== null && page.btOn
         target: page.adapter
         property: "discovering"
         value: page.visible && page.btOn
@@ -23,6 +23,8 @@ SubPage {
 
     property var pairingDevice: null
     property string pairFailed: ""
+
+    Component.onDestruction: if (adapter && adapter.discovering) adapter.discovering = false
 
     onVisibleChanged: rebuild()
 

@@ -69,38 +69,49 @@ Singleton {
         queue = []
         if (enabled) firstTry.restart()
     }
-    Component.onCompleted: retry()
+    PersistentProperties {
+        id: persist
+        reloadableId: "bluetoothAuto"
+        property bool tried: false
+        onLoaded: {
+            if (!tried) root.retry()
+            tried = true
+        }
+    }
     Timer {
         id: firstTry
         interval: 3000
         onTriggered: root.tryAll()
     }
 
-    property var connectedBefore: ({})
-    property bool baselineDone: false
-
-    Timer {
-        interval: 2000
-        repeat: true
-        running: !!root.adapter
-        onTriggered: {
-            var now = {}
-            root.devices().forEach(function (d) {
-                if (!d.connected) return
-                now[d.address] = true
-                if (root.userDisconnected[d.address] && !root.connectedBefore[d.address]) {
-                    const m = Object.assign({}, root.userDisconnected)
-                    delete m[d.address]
-                    root.userDisconnected = m
-                }
-                if (root.baselineDone && !root.connectedBefore[d.address]
-                        && !root.isManual(d.address)) {
-                    Quickshell.execDetached(["notify-send", "-a", "Bluetooth",
-                        "Connected to " + (d.name || d.deviceName || d.address)])
-                }
-            })
-            root.connectedBefore = now
-            root.baselineDone = true
+    Instantiator {
+        model: root.adapter ? root.adapter.devices : null
+        delegate: QtObject {
+            id: watch
+            required property var modelData
+            property bool known: false
+            property bool ready: false
+            readonly property bool connected: modelData.connected
+            Component.onCompleted: {
+                known = connected
+                ready = true
+            }
+            onConnectedChanged: {
+                if (!ready || connected === known) return
+                known = connected
+                if (connected) root.announce(modelData)
+            }
         }
+    }
+
+    function announce(d) {
+        if (userDisconnected[d.address]) {
+            var m = Object.assign({}, userDisconnected)
+            delete m[d.address]
+            userDisconnected = m
+        }
+        if (isManual(d.address)) return
+        Quickshell.execDetached(["notify-send", "-a", "Bluetooth",
+            "Connected to " + (d.name || d.deviceName || d.address)])
     }
 }

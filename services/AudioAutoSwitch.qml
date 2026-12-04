@@ -17,10 +17,7 @@ Item {
         var name = String(n.name || "")
         if (/hdmi|displayport/i.test(name)) return false
         if (name.indexOf("bluez_output") === 0) return true
-        if (/usb/i.test(name)) return true
-        var p = n.properties || {}
-        var ff = String(p["device.form-factor"] || "").toLowerCase()
-        return ["headphone", "headset", "hands-free", "handset"].indexOf(ff) >= 0
+        return /usb/i.test(name)
     }
 
     function scanSinks() {
@@ -36,6 +33,8 @@ Item {
             }
         }
         knownSinks = now
+        if (Object.keys(now).length === 0) started = false
+        else if (!started && !settle.running) settle.restart()
     }
 
     Connections {
@@ -44,11 +43,12 @@ Item {
     }
 
     Timer {
+        id: settle
         interval: 3000
         running: true
         onTriggered: {
             root.scanSinks()
-            root.started = true
+            root.started = Object.keys(root.knownSinks).length > 0
         }
     }
 

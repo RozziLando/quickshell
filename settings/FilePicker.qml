@@ -74,7 +74,7 @@ Item {
             }
             return
         }
-        finish(code === 0 ? output.split("\n").map(function (l) { return l.trim() }) : [])
+        finish(code === 0 ? output.split("\n") : [])
     }
 
     FileDialog {

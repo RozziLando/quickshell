@@ -12,17 +12,16 @@ Item {
     property int cardRadius: Theme.radius
 
     property bool active: visible
+    property bool warm: false
+    readonly property bool awake: active || warm
+    property bool fresh: false
 
     implicitHeight: column.implicitHeight
 
     readonly property var dev: UPower.displayDevice
-    readonly property bool hasBattery: !!(dev && dev.ready && dev.isLaptopBattery && dev.isPresent)
-    readonly property int batteryPercent: {
-        if (!hasBattery) return 0
-        var p = dev.percentage
-        return Math.round(p > 1 ? p : p * 100)
-    }
-    readonly property bool plugged: hasBattery && !UPower.onBattery
+    readonly property bool hasBattery: Controls.laptop
+    readonly property int batteryPercent: Math.round(Controls.batteryLevel * 100)
+    readonly property bool plugged: Controls.plugged
     readonly property bool charging: hasBattery && (dev.state === UPowerDeviceState.Charging
                                                     || dev.state === UPowerDeviceState.PendingCharge)
 
@@ -44,6 +43,7 @@ Item {
     }
 
     Timer {
+        property real savedAt: 0
         interval: 30000
         repeat: true
         running: root.hasBattery && UPower.onBattery
@@ -51,6 +51,8 @@ Item {
             var rate = Math.abs(root.dev.changeRate)
             if (rate < 0.5) return
             usage.avgRate = usage.avgRate > 0 ? usage.avgRate * 0.9 + rate * 0.1 : rate
+            if (Date.now() - savedAt < 300000) return
+            savedAt = Date.now()
             usageFile.writeAdapter()
         }
     }
@@ -129,16 +131,16 @@ Item {
 
     readonly property string gpuCmd: !desktop ? ''
         : gpuKind === "nvidia"
-        ? ' echo "gpu:$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -n 1)";'
+        ? ' echo "gpu:$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,clocks.gr,clocks.max.gr --format=csv,noheader,nounits 2>/dev/null | head -n 1)";'
         : gpuKind !== "" ? ' echo "gpu:$(cat \'' + gpuPath + '\' 2>/dev/null)";' : ''
 
     property real gpu: 0
-    property bool gpuReady: false
     property int gpuTemp: -1
     property var lastRc6: null
 
     property real cpu: 0
-    property bool cpuReady: false
+    property int samples: 0
+    readonly property bool ready: samples >= 2
     property real ramUsed: 0
     property real ramTotal: 0
     property var temps: ({})
@@ -154,7 +156,15 @@ Item {
         lastNet = null
         netReady = false
     }
-    onActiveChanged: if (!active) resetNetwork()
+    onActiveChanged: if (active) fresh = true
+    onAwakeChanged: if (!awake) {
+        resetNetwork()
+        lastCpu = null
+        lastRc6 = null
+        samples = 0
+        cpu = 0
+        gpu = 0
+    }
     onShowNetworkChanged: resetNetwork()
 
     function rate(bytes) {
@@ -181,14 +191,13 @@ Item {
 
     function parseStats(text) {
         var lines = text.trim().split("\n")
-        if (lines.length < 3) return
+        if (lines.length < 3 || !awake) return
 
         var f = lines[0].trim().split(/\s+/).slice(1).map(Number)
         var idle = f[3] + (f[4] || 0)
         var total = f.reduce(function (a, b) { return a + b }, 0)
         if (lastCpu && total > lastCpu.total) {
             cpu = 1 - (idle - lastCpu.idle) / (total - lastCpu.total)
-            cpuReady = true
         }
         lastCpu = { idle: idle, total: total }
 
@@ -209,18 +218,19 @@ Item {
             if (gpuKind === "nvidia") {
                 var parts = g.split(",")
                 var util = parseFloat(parts[0]), temp = parseInt(parts[1])
-                if (!isNaN(util)) { gpu = util / 100; gpuReady = true }
+                var clock = parseFloat(parts[2]), top = parseFloat(parts[3])
+                var pace = clock > 0 && top > 0 ? Math.min(1, clock / (0.8 * top)) : 1
+                if (!isNaN(util)) gpu = util / 100 * pace
                 gpuTemp = isNaN(temp) ? -1 : temp
             } else if (gpuKind === "busy") {
                 var b = parseFloat(g)
-                if (!isNaN(b)) { gpu = b / 100; gpuReady = true }
+                if (!isNaN(b)) gpu = b / 100
             } else if (gpuKind === "rc6") {
                 var rc6Idle = parseFloat(g), now = Date.now()
                 if (!isNaN(rc6Idle)) {
                     if (lastRc6 && now > lastRc6.time) {
                         var busy = 1 - (rc6Idle - lastRc6.value) / (now - lastRc6.time)
                         gpu = Math.max(0, Math.min(1, busy))
-                        gpuReady = true
                     }
                     lastRc6 = { value: rc6Idle, time: now }
                 }
@@ -243,27 +253,31 @@ Item {
         }
 
         temps = t
+        samples = Math.min(2, samples + 1)
     }
 
     readonly property var tempCards: {
         var out = sensors.map(function (s) {
-            return { label: s.label, value: temps[s.label] !== undefined ? temps[s.label] : null }
+            return { label: s.label, value: ready && temps[s.label] !== undefined ? temps[s.label] : null }
         })
         out = out.filter(function (c) { return c.label !== (desktop ? "Battery" : "GPU") })
         var hasGpu = out.some(function (c) { return c.label === "GPU" })
         if (desktop && gpuKind === "nvidia" && !hasGpu)
-            out.push({ label: "GPU", value: gpuTemp >= 0 ? gpuTemp : null })
+            out.push({ label: "GPU", value: ready && gpuTemp >= 0 ? gpuTemp : null })
         var order = ["CPU", "GPU", "Battery"]
         out.sort(function (a, b) { return order.indexOf(a.label) - order.indexOf(b.label) })
         return out
     }
 
     Timer {
-        interval: 2000
+        interval: root.samples < 2 ? 150 : root.fresh ? 1300 : 2000
         repeat: true
-        running: root.active
-        triggeredOnStart: true
-        onTriggered: statProc.running = true
+        triggeredOnStart: root.samples < 2
+        running: root.awake
+        onTriggered: {
+            if (root.samples >= 2) root.fresh = false
+            statProc.running = true
+        }
     }
 
     component StatRow: Column {
@@ -328,30 +342,30 @@ Item {
 
         StatRow {
             title: "CPU"
-            value: root.cpuReady ? Math.round(root.cpu * 100) + "%" : "--"
-            fraction: root.cpu
-            warn: root.cpu > 0.9
+            value: root.ready ? Math.round(root.cpu * 100) + "%" : "--"
+            fraction: root.ready ? root.cpu : 0
+            warn: root.ready && root.cpu > 0.9
         }
 
         StatRow {
             visible: root.desktop && root.gpuKind !== ""
             title: "GPU"
-            value: root.gpuReady ? Math.round(root.gpu * 100) + "%" : "--"
-            fraction: root.gpu
-            warn: root.gpu > 0.9
+            value: root.ready ? Math.round(root.gpu * 100) + "%" : "--"
+            fraction: root.ready ? root.gpu : 0
+            warn: root.ready && root.gpu > 0.9
         }
 
         StatRow {
             title: "RAM"
-            value: root.ramUsed.toFixed(1) + " / " + root.ramTotal.toFixed(1) + " GB"
-            fraction: root.ramTotal > 0 ? root.ramUsed / root.ramTotal : 0
-            warn: root.ramTotal > 0 && root.ramUsed / root.ramTotal > 0.9
+            value: !root.ready ? "--" : root.ramUsed.toFixed(1) + " / " + root.ramTotal.toFixed(1) + " GB"
+            fraction: root.ready && root.ramTotal > 0 ? root.ramUsed / root.ramTotal : 0
+            warn: root.ready && root.ramTotal > 0 && root.ramUsed / root.ramTotal > 0.9
         }
 
         StatRow {
             visible: root.showNetwork
             title: "Network"
-            value: root.netReady ? "↓ " + root.rate(root.netDown) + "   ↑ " + root.rate(root.netUp) : "--"
+            value: root.ready && root.netReady ? "↓ " + root.rate(root.netDown) + "   ↑ " + root.rate(root.netUp) : "--"
         }
 
         Row {

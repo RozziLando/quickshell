@@ -62,34 +62,19 @@ Item {
     property string nIcon: ""
     property bool nRound: false
 
-    property alias history: historyModel
-    property int historySeq: 0
-    ListModel { id: historyModel }
+    readonly property var history: NotificationLog.model
 
     function addToHistory(n) {
-        historySeq += 1
-        historyModel.insert(0, {
-            nid: historySeq,
+        var icon = historyIconFor(n)
+        return NotificationLog.add({
             app: n.appName,
             summary: n.summary,
             body: n.body,
-            icon: historyIconFor(n),
-            rounded: historyIconFor(n) === imageFor(n),
+            icon: icon,
+            rounded: icon === imageFor(n),
             desktopEntry: n.desktopEntry || "",
             time: Date.now()
         })
-        if (historyModel.count > 30)
-            historyModel.remove(30, historyModel.count - 30)
-        return historySeq
-    }
-
-    function removeFromHistory(id) {
-        for (var i = 0; i < historyModel.count; i++) {
-            if (historyModel.get(i).nid === id) {
-                historyModel.remove(i)
-                return
-            }
-        }
     }
 
     readonly property bool hasIcon: nIcon !== ""
@@ -209,9 +194,46 @@ Item {
         focusApp(desktopEntry, appName)
     }
 
+    property var waiting: []
+
+    function isWaiting(n) { return waiting.some(function (e) { return e.n === n }) }
+    function keep(n, id) { if (!isWaiting(n)) waiting = waiting.concat([{ n: n, id: id }]) }
+    function drop(n) { if (isWaiting(n)) waiting = waiting.filter(function (e) { return e.n !== n }) }
+
+    function resume() {
+        var alive = server.trackedNotifications.values, gone = []
+        var left = waiting.filter(function (e) {
+            if (alive.indexOf(e.n) < 0) return false
+            if (NotificationLog.indexOf(e.id) >= 0) return true
+            gone.push(e.n)
+            return false
+        })
+        if (left.length !== waiting.length) waiting = left
+        gone.forEach(function (n) {
+            if (root.current === n) root.current = null
+            n.dismiss()
+        })
+        if (left.length === 0 || (current && !isWaiting(current))) return
+        route()
+        if (island.owner !== "") return
+        var next = left[left.length - 1]
+        current = next.n
+        currentHistoryId = next.id
+        fill(next.n)
+        island.open(ownerId, wantedW, wantedH)
+    }
+
+    Timer {
+        interval: 700
+        repeat: true
+        running: root.waiting.length > 0 && !root.shown
+        onTriggered: root.resume()
+    }
+
     function read() {
         var n = current
-        removeFromHistory(currentHistoryId)
+        drop(n)
+        NotificationLog.remove(currentHistoryId)
         hideTimer.stop()
         current = null
         island.close(ownerId)
@@ -228,7 +250,8 @@ Item {
         current = n
         fill(n)
         island.open(ownerId, wantedW, wantedH)
-        if (old && old !== n) old.expire()
+        if (!shown && !isWaiting(n)) hideTimer.restart()
+        if (old && old !== n && !isWaiting(old)) old.expire()
     }
 
     function fill(n) {
@@ -238,11 +261,13 @@ Item {
         nIcon = iconFor(n)
         nRound = imageFor(n) !== ""
 
-        if (n.appName.toLowerCase() === "notify-send")
-            hideTimer.interval = 1500
-        else
-            hideTimer.interval = n.expireTimeout > 0
-                ? Math.max(1500, Math.min(10000, n.expireTimeout)) : 4000
+        if (n.urgency === NotificationUrgency.Critical) {
+            hideTimer.stop()
+            keep(n, currentHistoryId)
+            return
+        }
+        hideTimer.interval = n.expireTimeout > 0 ? Math.max(1500, Math.min(10000, n.expireTimeout))
+            : n.appName.toLowerCase() === "notify-send" ? 1500 : 4000
         hideTimer.restart()
     }
 
@@ -250,23 +275,20 @@ Item {
         var n = current
         if (!n) return
         fill(n)
-        for (var i = 0; i < historyModel.count; i++) {
-            if (historyModel.get(i).nid === currentHistoryId) {
-                historyModel.set(i, {
-                    app: n.appName,
-                    summary: n.summary,
-                    body: n.body,
-                    icon: historyIconFor(n),
-                    rounded: historyIconFor(n) === imageFor(n)
-                })
-                break
-            }
-        }
+        var icon = historyIconFor(n)
+        NotificationLog.update(currentHistoryId, {
+            app: n.appName,
+            summary: n.summary,
+            body: n.body,
+            icon: icon,
+            rounded: icon === imageFor(n)
+        })
     }
 
     function hide() {
         hideTimer.stop()
         var n = current
+        drop(n)
         current = null
         island.close(ownerId)
         if (n) n.expire()
@@ -284,6 +306,7 @@ Item {
         target: root.current
         function onClosed() {
             hideTimer.stop()
+            root.drop(root.current)
             root.current = null
             root.island.close(root.ownerId)
         }
@@ -294,10 +317,11 @@ Item {
     }
 
     NotificationServer {
+        id: server
         bodySupported: true
         actionsSupported: true
         imageSupported: true
-        keepOnReload: true
+        keepOnReload: false
 
         onNotification: n => {
             n.tracked = true
@@ -307,8 +331,10 @@ Item {
             if (root.island.owner === "" || root.island.owner === "media"
                 || root.island.owner === "osd"
                 || root.island.owner === root.ownerId) {
-                root.show(n)
                 root.currentHistoryId = historyId
+                root.show(n)
+            } else if (n.urgency === NotificationUrgency.Critical) {
+                root.keep(n, historyId)
             } else {
                 n.expire()
             }
@@ -356,6 +382,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 visible: root.showApp
                 text: root.nApp
+                textFormat: Text.PlainText
                 color: Theme.textSecondary
                 font.pixelSize: Theme.s(9)
                 font.family: Theme.fontFamily
@@ -394,7 +421,7 @@ Item {
         onClicked: {
             var n = root.current
             if (n) {
-                root.removeFromHistory(root.currentHistoryId)
+                NotificationLog.remove(root.currentHistoryId)
                 root.activate(n)
             }
             root.hide()

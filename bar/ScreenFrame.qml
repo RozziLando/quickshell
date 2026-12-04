@@ -32,8 +32,14 @@ PanelWindow {
     Item {
         anchors.fill: parent
         visible: !win.fullscreen
-        layer.enabled: Theme.shadowEnabled && visible
+
+        layer.enabled: Theme.glowEnabled && !Theme.darkShadow && visible
         layer.effect: SoftGlow {}
+
+        LowShadow {
+            anchors.fill: parent
+            source: ring
+        }
 
         Item {
             id: ring

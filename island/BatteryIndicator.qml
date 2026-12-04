@@ -1,21 +1,13 @@
 import QtQuick
-import Quickshell.Services.UPower
 import qs.services
 import qs.widgets
 
 Item {
     id: root
 
-    readonly property var device: UPower.displayDevice
-    readonly property bool available: !!(device && device.ready
-                                         && device.isLaptopBattery && device.isPresent)
-
-    readonly property real level: {
-        if (!available) return 0
-        var p = device.percentage
-        return Math.max(0, Math.min(1, p > 1 ? p / 100 : p))
-    }
-    readonly property bool plugged: available && !UPower.onBattery
+    readonly property bool available: Controls.laptop
+    readonly property real level: Controls.batteryLevel
+    readonly property bool plugged: Controls.plugged
 
     readonly property real bodyW: Math.round(width * 0.58)
     readonly property real bodyH: Math.round(height * 0.38)

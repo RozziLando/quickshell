@@ -39,6 +39,11 @@ Card {
     radius: Theme.radius
     opacity: available ? 1 : 0.4
 
+    function send(level) {
+        Controls.touchLevel()
+        moved(level)
+    }
+
     function setFromX(x) {
         var knob = track.height
         dragValue = Math.max(0, Math.min(1, (x - knob / 2) / Math.max(1, track.width - knob)))
@@ -48,7 +53,7 @@ Card {
     Timer {
         id: throttle
         interval: 100
-        onTriggered: root.moved(root.dragValue)
+        onTriggered: root.send(root.dragValue)
     }
 
     readonly property real headerH: track.y
@@ -139,7 +144,7 @@ Card {
             }
             onReleased: {
                 throttle.stop()
-                root.moved(root.dragValue)
+                root.send(root.dragValue)
                 root.settling = true
                 settle.restart()
                 root.dragging = false
@@ -158,7 +163,10 @@ Card {
                 bottom: parent.bottom
             }
             width: root.u(34)
-            onClicked: root.iconClicked()
+            onClicked: {
+                Controls.touchLevel()
+                root.iconClicked()
+            }
         }
     }
 
@@ -170,7 +178,7 @@ Card {
             var steps = Math.trunc(root.wheelAcc / 120)
             if (steps === 0) return
             root.wheelAcc -= steps * 120
-            root.moved(Math.max(0, Math.min(1, Math.min(1, root.value) + steps * 0.05)))
+            root.send(Math.max(0, Math.min(1, Math.min(1, root.value) + steps * 0.05)))
         }
     }
 }

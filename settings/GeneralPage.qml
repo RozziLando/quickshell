@@ -1,22 +1,15 @@
 import QtQuick
 import Quickshell
-import Quickshell.Bluetooth
-import Quickshell.Services.UPower
 import qs.services
 import qs.widgets
 
 SettingsPage {
     id: page
-    onVisibleChanged: if (visible) Controls.recheckPower()
     Component.onCompleted: Controls.recheckPower()
 
     icon: "gear"
     title: "General"
     description: "Size, main screen and extras."
-
-    readonly property var battery: UPower.displayDevice
-    readonly property bool desktop: !(battery && battery.ready && battery.isLaptopBattery && battery.isPresent)
-    readonly property bool hasBluetooth: Bluetooth.adapters.values.length > 0
 
     function screenValue(s) {
         var model = String(s.model || "").trim()
@@ -93,7 +86,7 @@ SettingsPage {
     }
 
     ToggleRow {
-        visible: page.hasBluetooth
+        visible: Controls.hasBluetooth
         title: "Bluetooth on startup"
         info: "Turn Bluetooth on at boot."
         key: "bluetoothOnStartup"
@@ -109,7 +102,7 @@ SettingsPage {
 
     ToggleRow {
         title: "Background apps"
-        info: "Apps with open windows, in the system monitor or the control center. × closes them."
+        info: "Apps with open windows, in the system monitor or the control center. × closes their windows."
         key: "backgroundApps"
         checked: Theme.backgroundApps
     }
@@ -123,7 +116,7 @@ SettingsPage {
     }
 
     ToggleRow {
-        visible: page.desktop
+        visible: !Controls.laptop
         title: "Monitor brightness"
         info: "Monitor brightness in the control center. Needs DDC/CI on in the monitor menu."
         key: "displayOnDesktop"

@@ -59,21 +59,12 @@ Item {
         }
     }
 
-    Connections {
-        target: root.island
-        function onHoveredChanged() {
-            if (root.island.hovered) closeTimer.stop()
-            else if (root.shown) closeTimer.restart()
-        }
-    }
-
-    Timer {
-        id: closeTimer
+    HoverClose {
+        island: root.island
+        shown: root.shown
         interval: 400
-        onTriggered: {
-            if (root.busy || root.keyboard) restart()
-            else root.island.close(root.ownerId)
-        }
+        hold: root.busy || root.keyboard
+        onExpired: root.island.close(root.ownerId)
     }
 
     Loader {

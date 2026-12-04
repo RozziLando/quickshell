@@ -65,7 +65,7 @@ Rectangle {
         x: -width - 10
         width: 512
         height: 512
-        visible: maker.source !== ""
+        visible: maker.source.toString() !== ""
 
         Image {
             id: maker

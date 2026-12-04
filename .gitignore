@@ -4,3 +4,5 @@ assets/avatar.*
 *~
 .qmlls.ini
 theme.json
+*.vsix
+.update-files

@@ -17,7 +17,7 @@ Item {
     y: 0
     width: stage.width
     height: stage.height
-    layer.enabled: Theme.shadowEnabled && visible && bloom.stage.pillsAttached
+    layer.enabled: Theme.glowEnabled && !Theme.darkShadow && visible && bloom.stage.pillsAttached && !bloom.stage.mergedPills
     layer.effect: SoftGlow {}
 
     RectShadow {
@@ -39,14 +39,26 @@ Item {
         radius: Math.min(bloom.radius, width / 2, height / 2)
     }
 
-    EdgeShape {
-        visible: bloom.stage.pillsAttached
-        stage: bloom.stage
-        box: bloom.r
-        radius: bloom.radius
-        readonly property real a0: bloom.stage.vertical ? bloom.r.y : bloom.r.x
-        readonly property real a1: a0 + (bloom.stage.vertical ? bloom.r.height : bloom.r.width)
-        flushStart: a0 <= bloom.stage.barStart + 0.5
-        flushEnd: a1 >= bloom.stage.barStart + bloom.stage.barLength - 0.5
+    Loader {
+        anchors.fill: parent
+        active: Theme.darkShadow && bloom.visible && bloom.stage.pillsAttached && !bloom.stage.mergedPills
+        sourceComponent: LowShadow { source: edgeHost }
+    }
+
+    Item {
+        id: edgeHost
+        anchors.fill: parent
+
+        EdgeShape {
+            visible: bloom.stage.pillsAttached
+            stage: bloom.stage
+            merged: bloom.stage.mergedPills
+            box: bloom.r
+            radius: bloom.radius
+            readonly property real a0: bloom.stage.vertical ? bloom.r.y : bloom.r.x
+            readonly property real a1: a0 + (bloom.stage.vertical ? bloom.r.height : bloom.r.width)
+            flushStart: a0 <= bloom.stage.barStart + 0.5
+            flushEnd: a1 >= bloom.stage.barStart + bloom.stage.barLength - 0.5
+        }
     }
 }

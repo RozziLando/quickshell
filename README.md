@@ -59,7 +59,8 @@ Then start the shell with Hyprland (`exec-once = quickshell`, or
   or put `assets/avatar.png` (or `.jpg`) by hand.
 - **Updating**: the settings window shows an **Update** button when a new
   version is on GitHub. It keeps `theme.json`, the avatar, the wallpapers
-  and your themes, then restarts the shell. A git clone is updated with
+  and the themes you added (bundled themes are replaced), then restarts the
+  shell. A git clone is updated with
   `git pull`.
 
 ## Settings
@@ -150,7 +151,8 @@ set when it is applied.
 
 The local extension `vscode/quickshell-theme-sync` switches VS Code (and its
 forks) to the matching theme when the shell theme changes. `install.sh`
-offers it, and `scripts/vscode.sh` installs or updates it. Themes without a
+offers it, `scripts/vscode.sh` installs it (`--pack` only builds the `.vsix`),
+and the shell keeps it updated. Themes without a
 written file get a theme generated from the shell colors.
 `"vscodeThemeSync": false` turns it off.
 

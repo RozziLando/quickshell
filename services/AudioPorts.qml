@@ -9,6 +9,7 @@ Singleton {
     property var sinks: []
     property string defaultSink: ""
     property bool available: true
+    property bool again: false
 
     readonly property bool headphonePort: {
         for (var i = 0; i < sinks.length; i++) {
@@ -22,7 +23,11 @@ Singleton {
 
     Process {
         id: query
-        command: ["sh", "-c", "pactl get-default-sink; pactl -f json list sinks"]
+        command: ["sh", "-c", "export LC_ALL=C.UTF-8; pactl get-default-sink; pactl -f json list sinks"]
+        onExited: if (root.again) {
+            root.again = false
+            queryLater.restart()
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 var nl = text.indexOf("\n")
@@ -39,13 +44,18 @@ Singleton {
     Timer {
         id: queryLater
         interval: 150
-        onTriggered: if (root.available && !query.running) query.running = true
+        onTriggered: {
+            if (!root.available) return
+            if (query.running) root.again = true
+            else query.running = true
+        }
     }
 
     Process {
         id: subscribe
         running: true
-        command: ["sh", "-c", "command -v pactl >/dev/null || exit 127; exec pactl subscribe"]
+        command: ["sh", "-c", "command -v pactl >/dev/null || exit 127; export LC_ALL=C;"
+            + " if command -v setpriv >/dev/null 2>&1; then exec setpriv --pdeathsig TERM pactl subscribe; fi; exec pactl subscribe"]
         stdout: SplitParser {
             onRead: line => { if (/ on (sink|card|server)( |$)/.test(line)) queryLater.restart() }
         }

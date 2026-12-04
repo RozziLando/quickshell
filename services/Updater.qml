@@ -91,8 +91,31 @@ Singleton {
         if (!enabled || running || checking) return
         state = "running"
         message = ""
-        Quickshell.execDetached(["sh", "-c", 't=$(mktemp) || exit 1; cp "$0" "$t" && sh "$t" "$@"; rm -f "$t"',
+        startGuard.restart()
+        Quickshell.execDetached(["env", "QS_PID=" + Quickshell.processId, "sh", "-c", 't=$(mktemp) || exit 1; cp "$0" "$t" && sh "$t" "$@"; rm -f "$t"',
                                  Quickshell.shellPath("scripts/update.sh"), dir, repo, branch, statusFile])
+    }
+
+    Timer {
+        id: startGuard
+        interval: 10000
+        onTriggered: {
+            if (root.state !== "running" || statusView.text().indexOf("running") === 0) return
+            root.state = "error"
+            root.message = "The update did not start"
+        }
+    }
+
+    Binding {
+        target: Quickshell
+        property: "watchFiles"
+        value: !root.running
+    }
+
+    Timer {
+        id: reloadLater
+        interval: 4000
+        onTriggered: Quickshell.reload(false)
     }
 
     FileView {
@@ -122,6 +145,7 @@ Singleton {
             var wasRunning = state === "running"
             state = "done"
             message = ""
+            if (wasRunning) reloadLater.restart()
             if (wasRunning || checked) check(true)
         } else {
             state = "idle"

@@ -49,7 +49,7 @@ SettingsPage {
         id: usageProc
         command: ["sh", "-c",
             'grep -E "^(MemTotal|MemAvailable|SwapTotal|SwapFree):" /proc/meminfo; cat /proc/uptime;'
-            + ' df -B1 -P -T 2>/dev/null | tail -n +2']
+            + ' df -l -B1 -P -T 2>/dev/null | tail -n +2']
         stdout: StdioCollector {
             onStreamFinished: page.parseUsage(text)
         }
@@ -120,13 +120,8 @@ SettingsPage {
         }).join("\n")
     }
 
-    readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: !!(battery && battery.ready && battery.isLaptopBattery && battery.isPresent)
-    readonly property int batteryPercent: {
-        if (!hasBattery) return 0
-        var p = battery.percentage
-        return Math.round(p > 1 ? p : p * 100)
-    }
+    readonly property bool hasBattery: Controls.laptop
+    readonly property int batteryPercent: Math.round(Controls.batteryLevel * 100)
 
     readonly property var rows: {
         var t = ThemeManager.find(ThemeManager.current)
@@ -206,15 +201,16 @@ SettingsPage {
             spacing: SettingsUi.u(7)
 
             Repeater {
-                model: page.rows
+                model: page.rows.length
                 delegate: Row {
-                    required property var modelData
+                    required property int index
+                    readonly property var cells: page.rows[index] || ["", ""]
                     width: infoColumn.width
                     spacing: SettingsUi.u(12)
 
                     Text {
                         width: SettingsUi.u(78)
-                        text: parent.modelData[0]
+                        text: parent.cells[0]
                         color: Theme.accent
                         font.pixelSize: SettingsUi.u(10)
                         font.weight: Font.DemiBold
@@ -222,7 +218,7 @@ SettingsPage {
                     }
                     Text {
                         width: parent.width - SettingsUi.u(90)
-                        text: parent.modelData[1]
+                        text: parent.cells[1]
                         color: Theme.text
                         font.pixelSize: SettingsUi.u(10)
                         font.family: Theme.fontFamily
@@ -273,12 +269,13 @@ SettingsPage {
                 fraction: page.swap.total > 0 ? page.swap.used / page.swap.total : 0
             }
             Repeater {
-                model: page.disks
+                model: page.disks.length
                 delegate: UsageBar {
-                    required property var modelData
-                    title: "Disk (" + modelData.mount + ")"
-                    value: page.size(modelData.used) + " / " + page.size(modelData.total) + " · " + modelData.type
-                    fraction: modelData.total > 0 ? modelData.used / modelData.total : 0
+                    required property int index
+                    readonly property var disk: page.disks[index] || ({ mount: "", type: "", used: 0, total: 0 })
+                    title: "Disk (" + disk.mount + ")"
+                    value: page.size(disk.used) + " / " + page.size(disk.total) + " · " + disk.type
+                    fraction: disk.total > 0 ? disk.used / disk.total : 0
                 }
             }
         }

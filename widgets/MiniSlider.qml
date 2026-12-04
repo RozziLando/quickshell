@@ -35,6 +35,11 @@ Item {
     width: parent ? parent.width : 0
     height: u(22)
 
+    function send(level) {
+        Controls.touchLevel()
+        moved(level)
+    }
+
     function setFromX(x) {
         var knob = track.height
         dragValue = Math.max(0, Math.min(1, (x - knob / 2) / Math.max(1, track.width - knob)))
@@ -44,7 +49,7 @@ Item {
     Timer {
         id: throttle
         interval: 100
-        onTriggered: root.moved(root.dragValue)
+        onTriggered: root.send(root.dragValue)
     }
 
     Rectangle {
@@ -93,7 +98,7 @@ Item {
             }
             onReleased: {
                 throttle.stop()
-                root.moved(root.dragValue)
+                root.send(root.dragValue)
                 root.settling = true
                 settle.restart()
                 root.dragging = false
@@ -111,7 +116,10 @@ Item {
             width: root.u(26)
             enabled: root.iconClickable
             visible: enabled
-            onClicked: root.iconClicked()
+            onClicked: {
+                Controls.touchLevel()
+                root.iconClicked()
+            }
         }
     }
 }

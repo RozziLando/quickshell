@@ -13,6 +13,7 @@ Item {
     property bool flushStart: false
     property bool flushEnd: false
     property real radius: Theme.radius
+    property bool merged: false
 
     readonly property string side: stage.barEdge
     readonly property bool upright: side === "left" || side === "right"
@@ -112,7 +113,7 @@ Item {
         corner: shape.corner("end", "edge")
     }
 
-    layer.enabled: Theme.glass && visible
+    layer.enabled: Theme.glass && visible && !merged
     layer.effect: LiquidGlass {
         outside: Qt.vector4d(shape.side === "left" || (!shape.upright && shape.flushStart) ? 1 : 0,
                              shape.side === "top" || (shape.upright && shape.flushStart) ? 1 : 0,

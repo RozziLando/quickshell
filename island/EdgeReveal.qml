@@ -44,8 +44,18 @@ PanelWindow {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "configreloaded") gapsProc.running = true
+            if (event.name === "configreloaded") gapsLater.restart()
         }
+    }
+    Connections {
+        target: Theme
+        function onHyprGapsChanged() { gapsLater.restart() }
+        function onEdgeGapChanged() { gapsLater.restart() }
+    }
+    Timer {
+        id: gapsLater
+        interval: 500
+        onTriggered: gapsProc.running = true
     }
 
     Item {

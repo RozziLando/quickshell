@@ -33,11 +33,6 @@ Singleton {
         }
     }
 
-    Connections {
-        target: Theme
-        function onThemeIdChanged() { root.sync() }
-    }
-
     FileView {
         path: Quickshell.shellPath("theme.json")
         watchChanges: true

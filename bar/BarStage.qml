@@ -15,15 +15,7 @@ PanelWindow {
 
     property var lock: null
 
-    function pickScreen() {
-        var list = Quickshell.screens
-        for (var j = 0; j < list.length; j++)
-            if (Theme.isMonitor(list[j])) return list[j]
-        for (var i = 0; i < list.length; i++)
-            if (/^(eDP|LVDS|DSI)/.test(list[i].name)) return list[i]
-        return list.length > 0 ? list[0] : null
-    }
-    screen: pickScreen()
+    screen: Theme.mainScreen
 
     anchors {
         top: true
@@ -46,6 +38,7 @@ PanelWindow {
     readonly property bool transparentBar: style === "transparent"
     readonly property bool pillsBar: style === "pills" || style === "pillsAttached"
     readonly property bool pillsAttached: style === "pillsAttached"
+    readonly property bool mergedPills: pillsAttached && frameOn && !fullscreen
     readonly property int pillFillet: pillsAttached ? Math.round(Theme.s(10) * Theme.roundness) : 0
     readonly property int pillSpace: Theme.s(8) + 2 * pillFillet
     readonly property bool bareBar: transparentBar || pillsBar
@@ -285,6 +278,15 @@ PanelWindow {
         return { start: one(f.start), center: one(f.center), end: one(f.end) }
     }
 
+    function pillRectOf(p) {
+        if (!p) return Qt.rect(0, 0, 0, 0)
+        var row = p.parent, group = row ? row.parent : null
+        var x = barRect.x + (group ? group.x : 0) + (row ? row.x : 0) + p.x + (vertical ? 0 : p.shift)
+        var y = barRect.y + (group ? group.y : 0) + (row ? row.y : 0) + p.y + (vertical ? p.shift : 0)
+        return Qt.rect(x, y, p.width, p.height)
+    }
+
+    readonly property Item mergedHost: shapes
     property var pills: []
     function registerPill(p) {
         var l = pills.slice()
@@ -341,9 +343,6 @@ PanelWindow {
     }
     readonly property var mainPanel: panel
 
-    readonly property bool toastShown: toastHost.active || mediaHost.active || osdHost.active
-    onToastShownChanged: EscBridge.hold(toastShown)
-    Component.onDestruction: if (toastShown) EscBridge.hold(false)
     Connections {
         target: EscBridge
         function onDismissed() {
@@ -594,7 +593,7 @@ PanelWindow {
             var cp = !vertical ? pillAt("center", "middle") : null
             if (cp && !pillTakenBy(cp, toastHosts, null)) {
                 pending = null
-                return { mode: "pill", pill: cp, keep: false }
+                return { mode: "pill", pill: cp }
             }
             if (id === "launcher") return { mode: "center", solo: false }
         }
@@ -613,7 +612,7 @@ PanelWindow {
             return edgeFused(along)
         }
         if (pillsBar && item && item.pill && !pillTakenBy(item.pill, toastHosts, null))
-            return { mode: "pill", pill: item.pill, keep: false }
+            return { mode: "pill", pill: item.pill }
         if (!Theme.barFused)
             return { mode: "anchored", along: along, origin: barInner, gap: Theme.s(8) }
         var framed = integratedBar && frameOn
@@ -646,10 +645,8 @@ PanelWindow {
     }
 
     function goToWorkspace(id) {
-        if (Hyprland.usingLua)
-            Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = " + id + " })"])
-        else
-            Quickshell.execDetached(["hyprctl", "dispatch", "workspace", String(id)])
+        if (Hyprland.usingLua) Hyprland.dispatch("hl.dsp.focus({ workspace = " + id + " })")
+        else Hyprland.dispatch("workspace " + id)
     }
 
     mask: PanelGuard.noPointer ? noInput : inputArea
@@ -676,7 +673,10 @@ PanelWindow {
 
     Item {
         id: pillBlooms
-        anchors.fill: parent
+        parent: stage.mergedPills ? shapes : stage.contentItem
+        z: -1
+        width: stage.width
+        height: stage.height
         visible: stage.pillsBar
 
         PillBloom { host: panel; stage: stage; r: panel.ghostRect; radius: panel.ghostR; shown: panel.ghostOn }
@@ -700,8 +700,15 @@ PanelWindow {
         y: stage.paintBox.y
         width: stage.paintBox.width
         height: stage.paintBox.height
-        layer.enabled: Theme.shadowEnabled && visible
-        layer.effect: SoftGlow { drop: !stage.floatingBar }
+
+        layer.enabled: Theme.glowEnabled && !Theme.darkShadow && visible
+        layer.effect: SoftGlow { drop: false }
+
+        LowShadow {
+            anchors.fill: parent
+            source: surface
+            drop: !stage.floatingBar
+        }
 
         Item {
             id: surface
@@ -932,7 +939,11 @@ PanelWindow {
 
         Launcher { id: launcher; island: panel }
         PowerMenu { id: power; island: panel; lock: stage.lock }
-        SystemMonitorPanel { id: sysmonPanel; island: panel }
+        SystemMonitorPanel {
+            id: sysmonPanel
+            island: panel
+            warm: !!stage.registry["sysmon"] && stage.registry["sysmon"].hovered
+        }
         ClockPanel { id: clockPanel; island: panel; full: stage.pillsBar }
         AudioPanel { id: audioPanel; island: panel }
         NotificationsPanel { id: inboxPanel; island: panel; notifications: notifications }

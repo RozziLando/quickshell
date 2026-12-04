@@ -1,6 +1,4 @@
 import QtQuick
-import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import qs.services
@@ -19,9 +17,7 @@ Item {
     readonly property int pad: Theme.s(8)
 
     readonly property int length: {
-        if (kind === "clock") return (vertical ? clockColumn.implicitHeight : clockRow.implicitWidth) + 2 * pad
-        if (kind === "workspaces") return wsBox.count * wsBox.dot + Math.max(0, wsBox.count - 1) * wsBox.gap
-            + (wsBox.active >= 0 ? wsBox.dot : 0) + 2 * pad
+        if (special.active) return special.item ? special.item.length : thick
         return thick
     }
 
@@ -54,10 +50,7 @@ Item {
         }
     }
 
-    Component.onCompleted: {
-        stage.registerItem(kind, barItem)
-        if (kind === "clock") updateClock()
-    }
+    Component.onCompleted: stage.registerItem(kind, barItem)
     Component.onDestruction: stage.unregisterItem(kind, barItem)
 
     readonly property bool clickable: kind !== "workspaces" && (kind !== "network" || Controls.hasWifi)
@@ -103,30 +96,24 @@ Item {
 
     readonly property bool bluetoothOn: !!(Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled)
 
-    readonly property int wifiLevel: {
-        if (kind !== "network" || !Networking.wifiEnabled) return 0
-        var devices = Networking.devices.values
-        for (var i = 0; i < devices.length; i++) {
-            if (devices[i].type !== DeviceType.Wifi) continue
-            var nets = devices[i].networks.values
-            for (var j = 0; j < nets.length; j++)
-                if (nets[j].connected) return Math.max(1, Math.min(3, Math.ceil(nets[j].signalStrength * 3)))
+    readonly property int wifiLevel: kind === "network" && Networking.wifiEnabled ? Controls.wifiLevel(Controls.wifiNetwork) : 0
+
+    Loader {
+        anchors.centerIn: parent
+        active: barItem.kind === "audio"
+        sourceComponent: AudioIndicator {
+            width: barItem.thick * 0.8
+            height: barItem.thick * 0.8
         }
-        return 0
     }
 
-    AudioIndicator {
-        visible: barItem.kind === "audio"
+    Loader {
         anchors.centerIn: parent
-        width: barItem.thick * 0.8
-        height: barItem.thick * 0.8
-    }
-
-    BatteryIndicator {
-        visible: barItem.kind === "sysmon"
-        anchors.centerIn: parent
-        width: barItem.thick * 0.8
-        height: barItem.thick * 0.8
+        active: barItem.kind === "sysmon"
+        sourceComponent: BatteryIndicator {
+            width: barItem.thick * 0.8
+            height: barItem.thick * 0.8
+        }
     }
 
     Loader {
@@ -138,199 +125,33 @@ Item {
         }
     }
 
-    property string timeText: ""
-    property string dateText: ""
-    property var dateParts: []
-
-    function updateClock() {
-        var now = new Date()
-        timeText = Qt.formatDateTime(now, "hh:mm")
-        var parts = []
-        if (Theme.clockWeekday) parts.push(Qt.locale("en_US").dayName(now.getDay(), Locale.ShortFormat))
-        if (Theme.clockDay) parts.push(Qt.formatDateTime(now, "dd"))
-        if (Theme.clockMonth) parts.push(Qt.locale("en_US").monthName(now.getMonth(), Locale.ShortFormat))
-        var joined = parts.join(" ")
-        if (joined === dateText && parts.length === dateParts.length) return
-        dateParts = parts
-        dateText = joined
-    }
-
-    SystemClock {
-        enabled: barItem.kind === "clock"
-        precision: SystemClock.Minutes
-        onDateChanged: barItem.updateClock()
-    }
-
-    Connections {
-        target: Theme
-        enabled: barItem.kind === "clock"
-        function onClockWeekdayChanged() { barItem.updateClock() }
-        function onClockDayChanged() { barItem.updateClock() }
-        function onClockMonthChanged() { barItem.updateClock() }
-    }
-
     readonly property bool islandClock: !!pill && pill.islandLike && !vertical
     readonly property bool timeHidden: kind === "clock" && !!stage && !stage.pillsBar && !!stage.mainPanel
         && stage.mainPanel.owner === "control" && Controls.items.indexOf("clock") >= 0
 
-    Rectangle {
-        visible: barItem.kind === "clock"
-        anchors.centerIn: parent
-        width: Theme.s(8)
-        height: width
-        radius: Theme.round(width)
-        color: Theme.accent
-        opacity: barItem.timeHidden ? 1 : 0
-        scale: barItem.timeHidden ? 1 : 0.4
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
-    }
-
-    Row {
-        id: clockRow
-        visible: barItem.kind === "clock" && !barItem.vertical
-        anchors.centerIn: parent
-        spacing: Theme.s(8)
-        opacity: barItem.timeHidden ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: barItem.dateText !== ""
-            text: barItem.dateText
-            color: Theme.textSecondary
-            font.pixelSize: Theme.s(12)
-            font.family: Theme.fontFamily
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: barItem.islandClock ? -Theme.s(1) : 0
-            text: barItem.timeText
-            color: Theme.text
-            font.pixelSize: barItem.islandClock ? Theme.s(15) : Theme.s(13.5)
-            font.bold: true
-            font.family: Theme.fontFamily
-            font.features: { "tnum": 1 }
-        }
-    }
-
-    Column {
-        id: clockColumn
-        visible: barItem.kind === "clock" && barItem.vertical
-        anchors.centerIn: parent
-        opacity: barItem.timeHidden ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        spacing: Theme.s(1)
-
-        Repeater {
-            model: barItem.vertical && barItem.kind === "clock" ? barItem.timeText.split(":") : []
-            delegate: Text {
-                required property string modelData
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: modelData
-                color: Theme.text
-                font.pixelSize: Theme.s(13.5)
-                font.bold: true
-                font.family: Theme.fontFamily
-                font.features: { "tnum": 1 }
-            }
-        }
-        Item { width: 1; height: barItem.dateParts.length > 0 ? Theme.s(4) : 0 }
-        Repeater {
-            model: barItem.vertical && barItem.kind === "clock" ? barItem.dateParts : []
-            delegate: Text {
-                required property string modelData
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: modelData
-                color: Theme.textSecondary
-                font.pixelSize: Theme.s(10)
-                font.family: Theme.fontFamily
-            }
-        }
-    }
-
-    Item {
-        id: wsBox
-        visible: barItem.kind === "workspaces"
+    Loader {
+        id: special
         anchors.fill: parent
+        active: barItem.kind === "clock" || barItem.kind === "workspaces"
+        sourceComponent: barItem.kind === "clock" ? clockPart : workspacesPart
+    }
 
-        readonly property int dot: Theme.s(7)
-        readonly property int gap: Theme.s(6)
-        readonly property var monitor: barItem.stage.hyprMonitor
-        function windowsOf(w) {
-            var n = w.toplevels ? w.toplevels.values.length : 0
-            if (n === 0 && w.lastIpcObject && w.lastIpcObject.windows) n = w.lastIpcObject.windows
-            return n
+    Component {
+        id: clockPart
+        BarClock {
+            vertical: barItem.vertical
+            large: barItem.islandClock
+            timeHidden: barItem.timeHidden
+            pad: barItem.pad
         }
-        readonly property int activeId: monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
-        readonly property var span: {
-            if (barItem.kind !== "workspaces") return { ids: [], busy: {} }
-            var ids = [], busy = {}
-            Hyprland.workspaces.values.forEach(function (w) {
-                if (w.id <= 0) return
-                if (wsBox.monitor && w.monitor && w.monitor !== wsBox.monitor) return
-                if (wsBox.windowsOf(w) > 0) {
-                    busy[w.id] = true
-                    ids.push(w.id)
-                }
-            })
-            if (wsBox.activeId > 0 && ids.indexOf(wsBox.activeId) < 0) ids.push(wsBox.activeId)
-            ids.sort(function (a, b) { return a - b })
-            if (Theme.showEmptyWorkspaces && ids.length > 1) {
-                var all = []
-                for (var i = ids[0]; i <= ids[ids.length - 1]; i++) all.push(i)
-                ids = all
-            }
-            return { ids: ids, busy: busy }
-        }
-        readonly property int count: span.ids.length
-        readonly property int active: span.ids.indexOf(activeId)
+    }
 
-        ListModel { id: wsModel }
-        function syncDots() {
-            while (wsModel.count < count) wsModel.append({})
-            while (wsModel.count > count) wsModel.remove(wsModel.count - 1)
-        }
-        onCountChanged: syncDots()
-        Component.onCompleted: syncDots()
-
-        Grid {
-            x: barItem.vertical ? (parent.width - width) / 2 : barItem.pad
-            y: barItem.vertical ? barItem.pad : (parent.height - height) / 2
-            columns: barItem.vertical ? 1 : Math.max(1, wsBox.count)
-            spacing: wsBox.gap
-
-            Repeater {
-                model: wsModel
-                delegate: Rectangle {
-                    id: wsDot
-                    required property int index
-                    readonly property int wsId: wsBox.span.ids[index] || 0
-                    readonly property bool current: index === wsBox.active
-                    readonly property bool busy: !!wsBox.span.busy[wsId]
-                    property bool shown: false
-                    Component.onCompleted: shown = true
-                    readonly property real full: current ? 2 * wsBox.dot : wsBox.dot
-                    width: barItem.vertical ? wsBox.dot : (shown ? full : 0)
-                    height: barItem.vertical ? (shown ? full : 0) : wsBox.dot
-                    radius: Theme.round(Math.min(wsBox.dot, Math.max(1, Math.min(width, height))))
-                    color: current ? Theme.accent : (wsArea.containsMouse ? Theme.text : Theme.textMuted)
-                    opacity: current || busy || wsArea.containsMouse || !Theme.showEmptyWorkspaces ? 1 : 0.45
-                    Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                    Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                    Behavior on color { ColorAnimation { duration: 200 } }
-
-                    MouseArea {
-                        id: wsArea
-                        anchors.fill: parent
-                        anchors.margins: -Theme.s(4)
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: barItem.stage.goToWorkspace(wsDot.wsId)
-                    }
-                }
-            }
+    Component {
+        id: workspacesPart
+        BarWorkspaces {
+            stage: barItem.stage
+            vertical: barItem.vertical
+            pad: barItem.pad
         }
     }
 }

@@ -55,18 +55,11 @@ Item {
     onOpenHeightChanged: if (shown) island.open(ownerId, openWidth, openHeight, false)
     onUsefulChanged: if (!useful && shown) island.close(ownerId)
 
-    Connections {
-        target: root.island
-        function onHoveredChanged() {
-            if (root.island.hovered) closeTimer.stop()
-            else if (root.shown) closeTimer.restart()
-        }
-    }
-
-    Timer {
-        id: closeTimer
+    HoverClose {
+        island: root.island
+        shown: root.shown
         interval: 250
-        onTriggered: root.island.close(root.ownerId)
+        onExpired: root.island.close(root.ownerId)
     }
 
     Item {

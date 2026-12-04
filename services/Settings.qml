@@ -13,11 +13,22 @@ Singleton {
         blockWrites: true
     }
 
+    FileView {
+        id: defaultsFile
+        path: Quickshell.shellPath("theme.default.json")
+        blockLoading: true
+        printErrors: false
+    }
+    readonly property var defaults: {
+        try { return JSON.parse(defaultsFile.text()) } catch (e) { return {} }
+    }
+
     function edit(change) {
         file.reload()
         var settings
         try { settings = JSON.parse(file.text()) } catch (e) {
-            console.warn("theme.json non valido, impostazione non salvata:", e)
+            console.warn("theme.json is not valid, setting not saved:", e)
+            Quickshell.execDetached(["notify-send", "-a", "Quickshell", "Setting not saved", "theme.json is not valid JSON: " + e])
             return false
         }
         if (!settings || typeof settings !== "object" || Array.isArray(settings)) return false

@@ -67,7 +67,13 @@ Item {
 
     function applyGlass() {
         if (!Hyprland.usingLua) {
-            if (!Theme.glass) return
+            if (Theme.glass === legacyGlass) return
+            legacyGlass = Theme.glass
+            if (!Theme.glass) {
+                glassProc.command = ["hyprctl", "reload", "config-only"]
+                glassProc.running = true
+                return
+            }
             glassProc.command = ["hyprctl", "--batch",
                 "keyword layerrule blur on, ignore_alpha 0.2, match:namespace ^(quickshell(-bar)?)$"
                 + " ; keyword layerrule blur, ^(quickshell(-bar)?)$"
@@ -81,6 +87,7 @@ Item {
         glassProc.running = true
     }
 
+    property bool legacyGlass: false
     Process { id: glassProc }
 
     Timer {
@@ -113,8 +120,15 @@ Item {
     onColorChanged: applyLater.restart()
     onShadowOnChanged: applyLater.restart()
     onDarkChanged: applyLater.restart()
-    Component.onCompleted: {
-        lockRestore.running = true
+    Component.onCompleted: if (HyprReady.ready) applyAll()
+
+    Connections {
+        target: HyprReady
+        function onReadyChanged() { root.applyAll() }
+    }
+
+    function applyAll() {
+        if (!lockRestore.running) lockRestore.running = true
         applyLater.restart()
         layoutLater.restart()
         glassLater.restart()
@@ -124,10 +138,8 @@ Item {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name === "configreloaded") {
-                if (!lockRestore.running) lockRestore.running = true
-                applyLater.restart()
-                layoutLater.restart()
-                glassLater.restart()
+                root.legacyGlass = false
+                root.applyAll()
             }
         }
     }

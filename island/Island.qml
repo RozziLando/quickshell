@@ -7,15 +7,7 @@ import qs.widgets
 
 PanelWindow {
     id: win
-    function pickScreen() {
-        var list = Quickshell.screens
-        for (var j = 0; j < list.length; j++)
-            if (Theme.isMonitor(list[j])) return list[j]
-        for (var i = 0; i < list.length; i++)
-            if (/^(eDP|LVDS|DSI)/.test(list[i].name)) return list[i]
-        return list.length > 0 ? list[0] : null
-    }
-    property var preferredScreen: pickScreen()
+    property var preferredScreen: Theme.mainScreen
     screen: preferredScreen
     reloadableId: "island-" + (preferredScreen ? preferredScreen.name : "none")
     anchors.top: true
@@ -40,7 +32,7 @@ PanelWindow {
         var list = Quickshell.screens, present = false
         for (var i = 0; i < list.length; i++)
             if (list[i] === win.lastScreen) present = true
-        var next = pickScreen()
+        var next = Theme.mainScreen
         var moved = !present || next !== win.lastScreen
         win.lastScreen = next
         if (!moved) return
@@ -127,6 +119,7 @@ PanelWindow {
 
     signal leftClicked()
     signal rightClicked()
+    readonly property bool rightHovered: rightNear.hovered || inlineRight.hovered
 
     property string owner: ""
     property int requestW: 0
@@ -287,7 +280,7 @@ PanelWindow {
     }
 
     Component.onCompleted: {
-        preferredScreen = pickScreen()
+        preferredScreen = Theme.mainScreen
         lastScreen = preferredScreen
         fsDebounce.restart()
     }
@@ -327,20 +320,30 @@ PanelWindow {
         id: attachedLayer
         visible: !win.floating && pill.visible
         anchors.fill: parent
-        layer.enabled: Theme.shadowEnabled && visible
+        layer.enabled: Theme.glowEnabled && !Theme.darkShadow && visible
         layer.effect: SoftGlow {}
 
-        IslandShape {
-            x: Math.round(pill.x)
-            y: Math.round(pill.y) - 2
-            width: Math.round(pill.x + pill.width) - Math.round(pill.x)
-            height: pill.height + 2
-            outline: !Theme.shadowEnabled && !Theme.glass
-            layer.enabled: Theme.glass && visible
-            layer.effect: LiquidGlass { outside: Qt.vector4d(0, 1, 0, 0) }
-            topRadius: win.topRadius
-            fillet: win.filletRadius
-            bottomRadius: win.cornerRadius
+        LowShadow {
+            anchors.fill: parent
+            source: attachedShape
+        }
+
+        Item {
+            id: attachedShape
+            anchors.fill: parent
+
+            IslandShape {
+                x: Math.round(pill.x)
+                y: Math.round(pill.y) - 2
+                width: Math.round(pill.x + pill.width) - Math.round(pill.x)
+                height: pill.height + 2
+                outline: !Theme.shadowEnabled && !Theme.glass
+                layer.enabled: Theme.glass && visible
+                layer.effect: LiquidGlass { outside: Qt.vector4d(0, 1, 0, 0) }
+                topRadius: win.topRadius
+                fillet: win.filletRadius
+                bottomRadius: win.cornerRadius
+            }
         }
     }
 
@@ -456,6 +459,7 @@ PanelWindow {
                 y: -Theme.s(1)
                 width: win.idleH
                 height: win.idleH
+                HoverHandler { id: inlineRight }
                 BatteryIndicator {
                     anchors.centerIn: parent
                     width: parent.width * 0.85
@@ -543,8 +547,6 @@ PanelWindow {
             win.close(win.owner)
         }
     }
-    onToastShownChanged: EscBridge.hold(toastShown)
-    Component.onDestruction: if (toastShown) EscBridge.hold(false)
     Connections {
         target: EscBridge
         function onDismissed() { if (win.toastShown) win.close(win.owner) }

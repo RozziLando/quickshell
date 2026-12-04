@@ -76,12 +76,12 @@ Rectangle {
                     var key = cls.toLowerCase()
                     if (!groups[key]) {
                         var info = root.appInfo(cls)
-                        groups[key] = { key: key, name: info.name, icon: info.icon, pids: [], titles: [],
+                        groups[key] = { key: key, name: info.name, icon: info.icon, addresses: [], titles: [],
                                         focus: "", focusRank: -1 }
                         order.push(key)
                     }
                     var g = groups[key]
-                    if (g.pids.indexOf(c.pid) < 0) g.pids.push(c.pid)
+                    g.addresses.push(c.address)
                     g.titles.push(c.title || "")
                     var rank = c.focusHistoryID >= 0 ? c.focusHistoryID : 1e6
                     if (g.focus === "" || rank < g.focusRank) {
@@ -126,33 +126,15 @@ Rectangle {
     }
 
     function focusApp(app) {
-        if (app.focus === "") return
-        if (Hyprland.usingLua)
-            Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:' + app.focus + '" })'])
-        else
-            Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", "address:" + app.focus])
+        if (app.focus !== "") AppFocus.focusAddress(app.focus)
     }
 
     function quit(app) {
         PanelGuard.expectClose(4000)
-        Quickshell.execDetached(["sh", "-c",
-            'desc() { for c in $(pgrep -P "$1"); do echo "$c"; desc "$c"; done; };'
-            + ' keep=" 1 ";'
-            + ' for q in $(pgrep -x quickshell) $(pgrep -x Hyprland) $$; do a=$q;'
-            + '  while [ "${a:-1}" -gt 1 ]; do keep="$keep$a "; a=$(ps -o ppid= -p "$a" | tr -d " "); done;'
-            + ' done;'
-            + ' all="";'
-            + ' for p in "$@"; do for x in "$p" $(desc "$p"); do'
-            + '  case "$keep" in *" $x "*) ;; *) all="$all $x";; esac;'
-            + ' done; done;'
-            + ' [ -n "$all" ] || exit 0;'
-            + ' kill -TERM $all 2>/dev/null;'
-            + ' i=0; while [ $i -lt 30 ]; do alive="";'
-            + '  for x in $all; do kill -0 "$x" 2>/dev/null && alive="$alive $x"; done;'
-            + '  [ -z "$alive" ] && exit 0; sleep 0.1; i=$((i + 1));'
-            + ' done;'
-            + ' kill -KILL $alive 2>/dev/null',
-            "sh"].concat(app.pids.map(String)))
+        app.addresses.forEach(function (a) {
+            if (Hyprland.usingLua) Hyprland.dispatch('hl.dsp.window.close({ window = "address:' + a + '" })')
+            else Hyprland.dispatch("closewindow address:" + a)
+        })
         refreshLater.restart()
     }
 

@@ -33,7 +33,7 @@ SettingsPage {
             + ' [ -r "$f" ] || { echo missing; exit 0; };'
             + ' grep -q quickshell "$f" || { echo other; exit 0; };'
             + ' if grep -q "^\\[initial_session\\]" "$f"; then echo auto;'
-            + ' elif ! grep -qs greeter.log /usr/local/bin/quickshell-greeter; then echo outdated;'
+            + ' elif ! grep -qs launch.sh /usr/local/bin/quickshell-greeter; then echo outdated;'
             + ' else echo password; fi']
         stdout: StdioCollector {
             onStreamFinished: page.greeterState = text.trim()
@@ -124,7 +124,7 @@ SettingsPage {
                         icon: page.copied ? "check" : "copy"
                         text: page.copied ? "Copied" : "Copy"
                         onClicked: {
-                            Quickshell.execDetached(["wl-copy", page.installCommand])
+                            Launch.run(["wl-copy", page.installCommand])
                             page.copied = true
                             copiedTimer.restart()
                         }

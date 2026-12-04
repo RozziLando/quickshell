@@ -68,6 +68,15 @@ Singleton {
             && (screen.name === monitor || String(screen.model || "").trim() === monitor)
     }
 
+    readonly property var mainScreen: {
+        var list = Quickshell.screens
+        for (var i = 0; i < list.length; i++)
+            if (isMonitor(list[i])) return list[i]
+        for (i = 0; i < list.length; i++)
+            if (/^(eDP|LVDS|DSI)/.test(list[i].name)) return list[i]
+        return list.length > 0 ? list[0] : null
+    }
+
     readonly property string fontFamily: data.fontFamily
     readonly property string iconFont: data.iconFont
 

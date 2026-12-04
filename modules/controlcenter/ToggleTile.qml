@@ -64,6 +64,7 @@ Card {
         Text {
             width: parent.width
             text: root.title
+            textFormat: Text.PlainText
             color: Theme.text
             font.pixelSize: root.u(12)
             fontSizeMode: Text.HorizontalFit
@@ -75,6 +76,7 @@ Card {
         Text {
             width: parent.width
             text: root.subtitle
+            textFormat: Text.PlainText
             color: Theme.textSecondary
             font.pixelSize: root.u(10)
             fontSizeMode: Text.HorizontalFit

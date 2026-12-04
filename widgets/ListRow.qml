@@ -94,6 +94,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     text: root.title
+                    textFormat: Text.PlainText
                     color: Theme.text
                     font.pixelSize: root.u(11)
                     font.bold: true
@@ -104,6 +105,7 @@ Rectangle {
                     width: parent.width
                     visible: root.subtitle !== ""
                     text: root.subtitle
+                    textFormat: Text.PlainText
                     color: Theme.textSecondary
                     font.pixelSize: root.u(9)
                     font.family: Theme.fontFamily

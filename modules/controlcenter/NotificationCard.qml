@@ -180,6 +180,7 @@ Card {
                 Text {
                     width: parent.width
                     text: entry.app
+                    textFormat: Text.PlainText
                     color: Theme.textMuted
                     font.pixelSize: card.u(9)
                     font.family: Theme.fontFamily

@@ -1,12 +1,9 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import Quickshell.Widgets
 import Quickshell.Services.Pipewire
 import Quickshell.Bluetooth
 import Quickshell.Networking
-import Quickshell.Services.UPower
 import qs.services
 import qs.widgets
 import qs.modules.system
@@ -44,21 +41,8 @@ Item {
     readonly property int cardRadius: Theme.radius
     readonly property int panelRadius: cardRadius + edgePad * Theme.roundness
 
-    readonly property var batteryDevice: UPower.displayDevice
-    readonly property bool desktop: !(batteryDevice && batteryDevice.ready
-                                      && batteryDevice.isLaptopBattery && batteryDevice.isPresent)
-    readonly property bool hasBluetooth: !!btAdapter
-    readonly property bool showDisplay: Controls.hasDisplay
-    readonly property bool showKeyboard: !desktop && keyboardAvailable
-
-    function shownHere(id) {
-        if (id === "display") return root.showDisplay
-        if (id === "keyboard") return root.showKeyboard
-        return true
-    }
-    readonly property var gridEntries: Controls.grid.filter(function (e) { return root.shownHere(e.id) })
+    readonly property var gridEntries: Controls.grid
     readonly property var bottomIds: Controls.bottom.filter(function (id) { return root.itemHeight(id) > 0 })
-    readonly property var sections: Controls.sections.filter(shownHere)
     readonly property bool hasTiles: Controls.tiles.length > 0
 
     function sectionItem(id) {
@@ -109,34 +93,16 @@ Item {
     readonly property var btAdapter: Bluetooth.defaultAdapter
     readonly property bool bluetoothOn: !!(btAdapter && btAdapter.enabled)
 
-    readonly property bool hasWifi: {
-        var devices = Networking.devices.values
-        for (var i = 0; i < devices.length; i++)
-            if (devices[i].type === DeviceType.Wifi) return true
-        return false
-    }
-    readonly property bool wiredConnected: {
-        var devices = Networking.devices.values
-        for (var i = 0; i < devices.length; i++)
-            if (devices[i].type === DeviceType.Wired && devices[i].connected) return true
-        return false
-    }
     readonly property string wiredStatus: {
         var none = false
         try { none = Networking.backend === NetworkBackendType.None } catch (e) {}
         if (none) return "Unknown"
-        return wiredConnected ? "Connected" : "Offline"
+        return Controls.wiredConnected ? "Connected" : "Offline"
     }
 
     readonly property string wifiStatus: {
         if (!wifiOn) return "Off"
-        var devices = Networking.devices.values
-        for (var i = 0; i < devices.length; i++) {
-            if (devices[i].type !== DeviceType.Wifi) continue
-            var nets = devices[i].networks.values
-            for (var j = 0; j < nets.length; j++)
-                if (nets[j].connected) return nets[j].name
-        }
+        if (Controls.wifiNetwork) return Controls.wifiNetwork.name
         return "On"
     }
     readonly property string bluetoothStatus: {
@@ -219,7 +185,7 @@ Item {
 
     function takeScreenshot() {
         island.close(ownerId)
-        Quickshell.execDetached(["sh", "-c", "sleep 0.5; " + screenshotCommand])
+        Launch.run(["sh", "-c", "sleep 0.5; " + screenshotCommand])
     }
 
     function setVolume(value) {
@@ -237,17 +203,6 @@ Item {
 
     function setKeyboard(value) {
         Brightness.setKeyboard(value)
-    }
-
-    Connections {
-        target: root.island
-        function onHoveredChanged() {
-            if (root.island.hovered) {
-                closeTimer.stop()
-            } else if (root.shown) {
-                closeTimer.restart()
-            }
-        }
     }
 
     readonly property bool allowed: Theme.controlCenter
@@ -274,14 +229,14 @@ Item {
         function screen(): void {
             root.island.close(root.ownerId)
             var mon = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-            Quickshell.execDetached(["sh", "-c",
+            Launch.run(["sh", "-c",
                 'sleep 0.5; grim ' + (mon !== "" ? '-o "$1" ' : '') + '- | wl-copy --type image/png',
                 "sh", mon])
         }
         function save(): void {
             root.island.close(root.ownerId)
             var mon = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-            Quickshell.execDetached(["sh", "-c",
+            Launch.run(["sh", "-c",
                 'sleep 0.5; d=$(xdg-user-dir PICTURES 2>/dev/null); [ -n "$d" ] && [ "$d" != "$HOME" ] || d="$HOME/Pictures"; '
                 + 'mkdir -p "$d"; f="$d/Screenshot_$(date +%Y-%m-%d_%H-%M-%S).png"; '
                 + 'grim ' + (mon !== "" ? '-o "$1" ' : '') + '"$f" && wl-copy --type image/png < "$f"',
@@ -289,13 +244,12 @@ Item {
         }
     }
 
-    Timer {
-        id: closeTimer
+    HoverClose {
+        island: root.island
+        shown: root.shown
         interval: 300
-        onTriggered: {
-            if (root.busy) restart()
-            else root.island.close(root.ownerId)
-        }
+        hold: root.busy
+        onExpired: root.island.close(root.ownerId)
     }
 
     Timer {
@@ -348,19 +302,19 @@ Item {
                     cornerRadius: root.cardRadius
                     width: parent ? parent.wideW : 0
                     height: root.tileH
-                    kind: mode ? Controls.powerMode.icon : net ? (root.hasWifi ? "wifi" : "ethernet") : "bluetooth"
-                    title: mode ? "Power" : net ? (root.hasWifi ? "Wi-Fi" : "Ethernet") : "Bluetooth"
-                    subtitle: mode ? Controls.powerMode.label : net ? (root.hasWifi ? root.wifiStatus : root.wiredStatus) : root.bluetoothStatus
-                    active: mode ? true : net ? (root.hasWifi ? root.wifiOn : root.wiredConnected) : root.bluetoothOn
+                    kind: mode ? Controls.powerMode.icon : net ? (Controls.hasWifi ? "wifi" : "ethernet") : "bluetooth"
+                    title: mode ? "Power" : net ? (Controls.hasWifi ? "Wi-Fi" : "Ethernet") : "Bluetooth"
+                    subtitle: mode ? Controls.powerMode.label : net ? (Controls.hasWifi ? root.wifiStatus : root.wiredStatus) : root.bluetoothStatus
+                    active: mode ? true : net ? (Controls.hasWifi ? root.wifiOn : Controls.wiredConnected) : root.bluetoothOn
                     onToggled: {
                         if (mode) Controls.cyclePower()
                         else if (!net) root.toggleBluetooth()
-                        else if (root.hasWifi) root.toggleWifi()
+                        else if (Controls.hasWifi) root.toggleWifi()
                     }
                     onClicked: {
                         if (mode) Controls.cyclePower()
                         else if (!net) root.openPage("bluetooth")
-                        else if (root.hasWifi) root.openPage("wifi")
+                        else if (Controls.hasWifi) root.openPage("wifi")
                     }
                 }
             }
@@ -465,7 +419,6 @@ Item {
             height: root.sliderCardH
             sizeFactor: root.sizeFactor
         }
-
 
         Card {
             id: searchCard

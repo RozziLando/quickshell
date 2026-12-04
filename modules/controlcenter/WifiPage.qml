@@ -32,6 +32,8 @@ SubPage {
         value: page.visible && Networking.wifiEnabled
     }
 
+    Component.onDestruction: if (device) device.scannerEnabled = false
+
     onVisibleChanged: {
         if (!visible) {
             passwordFor = null
@@ -45,11 +47,7 @@ SubPage {
     property var availableList: []
     property string signature: ""
 
-    function level(n) {
-        var s = n.signalStrength
-        if (s > 1) s = s / 100
-        return s > 0.66 ? 3 : (s > 0.33 ? 2 : 1)
-    }
+    function level(n) { return Controls.wifiLevel(n) }
 
     function secured(n) {
         return n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Unknown

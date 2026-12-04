@@ -87,8 +87,13 @@ Item {
     property int pendingMode: 0
     property bool switchedIn: false
     function openMode(index) {
+        if (shown) {
+            if (modeIndex === index) island.close(ownerId)
+            else nextMode(index - modeIndex)
+            return
+        }
         pendingMode = index
-        switchedIn = island.owner !== "" && island.owner !== ownerId
+        switchedIn = island.owner !== ""
         modeIndex = index
         island.open(ownerId, openWidth, openHeight, true, panelRadius)
     }
@@ -122,6 +127,7 @@ Item {
                 modeIndex = 0
             }
             list.currentIndex = 0
+            pointerGuard.restart()
             focusTimer.restart()
         } else {
             liveTimer.restart()
@@ -132,6 +138,11 @@ Item {
             selectLater.stop()
             pendingMode = 0
         }
+    }
+
+    Timer {
+        id: pointerGuard
+        interval: 500
     }
 
     Timer {
@@ -225,15 +236,7 @@ Item {
             return x.e.name.localeCompare(y.e.name)
         })
 
-        return out.map(function (o) {
-            return {
-                kind: "app",
-                title: o.e.name,
-                subtitle: "",
-                iconKind: "grid",
-                entry: o.e
-            }
-        })
+        return out.map(function (o) { return o.e })
     }
 
     function filterThemes(query) {
@@ -329,8 +332,9 @@ Item {
         themeList.currentIndex = 0
     }
 
-    readonly property var results: mode === "apps" ? filterApps(search.text)
+    readonly property var results: !live ? [] : mode === "apps" ? filterApps(search.text)
                                                    : filterThemes(search.text)
+    onResultsChanged: Qt.callLater(function () { list.currentIndex = 0 })
     readonly property var activeList: mode !== "themes" ? list
         : focusRow === "wallpapers" ? wallpaperList : themeList
 
@@ -351,13 +355,8 @@ Item {
             if (wall) selectWallpaper(wall)
             return
         }
-        if (item.kind === "app") {
-            recordUse(item.entry.id)
-            if (item.entry.runInTerminal)
-                Quickshell.execDetached(inTerminal(item.entry.command))
-            else
-                item.entry.execute()
-        }
+        recordUse(item.id)
+        Launch.run(item.runInTerminal ? inTerminal(item.command) : item.command, item.workingDirectory)
         island.close(ownerId)
     }
 
@@ -530,7 +529,7 @@ Item {
                 visible: root.mode === "apps"
                 clip: true
                 spacing: root.u(2)
-                model: root.live && root.mode === "apps" ? root.results : []
+                model: ScriptModel { values: root.mode === "apps" ? root.results : [] }
                 currentIndex: 0
                 boundsBehavior: Flickable.StopAtBounds
                 highlightMoveDuration: 80
@@ -539,8 +538,7 @@ Item {
                     id: row
                     required property var modelData
                     required property int index
-                    readonly property string iconSource: modelData.entry
-                        ? Quickshell.iconPath(modelData.entry.icon, true) : ""
+                    readonly property string iconSource: modelData ? Quickshell.iconPath(modelData.icon, true) : ""
 
                     width: list.width
                     height: root.u(40)
@@ -571,33 +569,21 @@ Item {
                             LineIcon {
                                 anchors.centerIn: parent
                                 visible: row.iconSource === ""
-                                kind: row.modelData.iconKind
+                                kind: "grid"
                                 size: root.u(18)
                                 color: Theme.textSecondary
                             }
                         }
 
-                        Column {
+                        Text {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - root.u(40)
-
-                            Text {
-                                width: parent.width
-                                text: row.modelData.title
-                                color: Theme.text
-                                font.pixelSize: root.u(13)
-                                font.family: Theme.fontFamily
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                width: parent.width
-                                visible: row.modelData.subtitle !== ""
-                                text: row.modelData.subtitle
-                                color: Theme.textMuted
-                                font.pixelSize: root.u(10)
-                                font.family: Theme.fontFamily
-                                elide: Text.ElideMiddle
-                            }
+                            text: row.modelData ? row.modelData.name : ""
+                            textFormat: Text.PlainText
+                            color: Theme.text
+                            font.pixelSize: root.u(13)
+                            font.family: Theme.fontFamily
+                            elide: Text.ElideRight
                         }
                     }
 
@@ -609,7 +595,7 @@ Item {
                             var moved = list.pointerX >= 0 && (p.x !== list.pointerX || p.y !== list.pointerY)
                             list.pointerX = p.x
                             list.pointerY = p.y
-                            if (moved) list.currentIndex = row.index
+                            if (moved && !pointerGuard.running) list.currentIndex = row.index
                         }
                         onClicked: root.launch(row.modelData)
                     }
@@ -739,7 +725,7 @@ Item {
                 y: root.u(144)
                 visible: root.mode === "themes"
                 clip: true
-                model: root.live && root.mode === "themes" ? root.results : []
+                model: root.mode === "themes" ? root.results : []
                 currentIndex: 0
                 pathItemCount: Math.min(count, Math.ceil(width / step) + 2)
                 preferredHighlightBegin: 0.5

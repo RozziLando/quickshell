@@ -117,10 +117,10 @@ SettingsPage {
 
         actions: [
             IconButton {
-                visible: Theme.cornerBase !== 15
+                visible: Theme.cornerBase !== Settings.defaults.cornerRadius
                 icon: "reboot"
                 tip: "Back to the default radius"
-                onClicked: Settings.set("cornerRadius", 15)
+                onClicked: Settings.set("cornerRadius", Settings.defaults.cornerRadius)
             },
             PillButton {
                 readonly property bool remembered: SettingsUi.hyprMemory.rounding !== undefined
@@ -148,10 +148,10 @@ SettingsPage {
 
         actions: [
             IconButton {
-                visible: Theme.edgeGapBase !== 5
+                visible: Theme.edgeGapBase !== Settings.defaults.edgeGap
                 icon: "reboot"
                 tip: "Back to the default distance"
-                onClicked: Settings.set("edgeGap", 5)
+                onClicked: Settings.set("edgeGap", Settings.defaults.edgeGap)
             },
             PillButton {
                 readonly property bool remembered: SettingsUi.hyprMemory.gaps !== undefined
@@ -181,10 +181,10 @@ SettingsPage {
 
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: Theme.fontFamily !== "Inter"
+                visible: Theme.fontFamily !== Settings.defaults.fontFamily
                 icon: "reboot"
                 tip: "Default font"
-                onClicked: Settings.set("fontFamily", "Inter")
+                onClicked: Settings.set("fontFamily", Settings.defaults.fontFamily)
             }
 
             Dropdown {
@@ -484,7 +484,11 @@ SettingsPage {
             var s = Controls.barSections
             return Controls.barAvailable(k) && s.start.indexOf(k) < 0 && s.center.indexOf(k) < 0 && s.end.indexOf(k) < 0
         })
-        onEdited: lists => Settings.set("barItems", { start: lists.start, center: lists.center, end: lists.end })
+        onEdited: lists => Settings.set("barItems", {
+            start: lists.start.concat(Controls.barHidden.start),
+            center: lists.center.concat(Controls.barHidden.center),
+            end: lists.end.concat(Controls.barHidden.end)
+        })
     }
 
     ToggleRow {
@@ -543,7 +547,7 @@ SettingsPage {
         visible: Theme.barMode && Theme.toastSeparate
         title: "Media"
         subtitle: "Media player"
-        info: "Shown when a song changes or with the media keys."
+        info: "Shown with the media keys."
 
         ToastPicker {
             current: Theme.mediaPosition

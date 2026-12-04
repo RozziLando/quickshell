@@ -52,9 +52,9 @@ Scope {
     function focusWindow() {
         var selector = "title:^" + windowTitle + "$"
         if (Hyprland.usingLua)
-            Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "' + selector + '" })'])
+            Hyprland.dispatch('hl.dsp.focus({ window = "' + selector + '" })')
         else
-            Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", selector])
+            Hyprland.dispatch("focuswindow " + selector)
     }
 
     IpcHandler {
@@ -70,6 +70,8 @@ Scope {
 
     function applyRule() {
         if (!Hyprland.usingLua) {
+            if (legacyRule) return
+            legacyRule = true
             ruleProc.command = ["hyprctl", "--batch",
                 "keyword windowrule float on, center on, match:title ^(" + windowTitle + ")$"
                 + " ; keyword windowrulev2 float, title:^(" + windowTitle + ")$"
@@ -82,9 +84,13 @@ Scope {
             + windowTitle + '$" }, float = true, center = true, rounding = ' + Theme.radius + ' })']
         ruleProc.running = true
     }
+    property bool legacyRule: false
     Process { id: ruleProc }
 
-    Component.onCompleted: applyRule()
+    Connections {
+        target: HyprReady
+        function onReadyChanged() { root.applyRule() }
+    }
     Connections {
         target: Controls
         function onSettingsRequested(page) { root.show(page) }
@@ -96,7 +102,9 @@ Scope {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "configreloaded") root.applyRule()
+            if (event.name !== "configreloaded") return
+            root.legacyRule = false
+            root.applyRule()
         }
     }
 

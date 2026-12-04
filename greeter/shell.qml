@@ -23,14 +23,7 @@ ShellRoot {
     property var mainView: null
     function fail(message) { if (mainView) mainView.fail(message) }
 
-    readonly property string mainScreenName: {
-        var list = Quickshell.screens
-        for (var i = 0; i < list.length; i++)
-            if (Theme.isMonitor(list[i])) return list[i].name
-        for (i = 0; i < list.length; i++)
-            if (/^(eDP|LVDS|DSI)/.test(list[i].name)) return list[i].name
-        return list.length > 0 ? list[0].name : ""
-    }
+    readonly property string mainScreenName: Theme.mainScreen ? Theme.mainScreen.name : ""
     property string pamNotice: ""
     property bool busy: false
 
@@ -65,6 +58,8 @@ ShellRoot {
         function onError(error) {
             root.busy = false
             root.pendingPassword = ""
+            fadeOut.stop()
+            veil.opacity = 0
             Greetd.cancelSession()
             root.fail(error)
         }

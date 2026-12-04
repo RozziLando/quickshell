@@ -1,6 +1,5 @@
 import QtQuick
 import qs.services
-import qs.widgets
 
 SettingsPage {
     id: page

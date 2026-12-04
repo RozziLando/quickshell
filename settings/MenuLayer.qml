@@ -109,6 +109,7 @@ Item {
         Keys.onUpPressed: list.decrementCurrentIndex()
         Keys.onDownPressed: list.incrementCurrentIndex()
         Keys.onReturnPressed: menuLayer.pick(menuLayer.filtered[list.currentIndex])
+        Keys.onEnterPressed: menuLayer.pick(menuLayer.filtered[list.currentIndex])
     }
 
     Rectangle {

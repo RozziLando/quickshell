@@ -209,7 +209,7 @@ Singleton {
         onFileChanged: reload()
         onLoaded: {
             var v = parseInt(text())
-            if (isNaN(v) || root.keyboardMax <= 0 || justSet.running) return
+            if (isNaN(v) || root.keyboardMax <= 0 || keyboardSet.running) return
             var level = v / root.keyboardMax
             var changed = Math.abs(level - root.keyboardLevel) > 0.001
             root.keyboardLevel = level
@@ -254,6 +254,10 @@ Singleton {
         id: justSet
         interval: 600
     }
+    Timer {
+        id: keyboardSet
+        interval: 600
+    }
 
     readonly property int displayExponent: 4
     readonly property int displayMinRaw: displayMax > 20 ? 2 : 1
@@ -287,10 +291,10 @@ Singleton {
     }
 
     function setKeyboard(value) {
-        keyboardLevel = value
+        keyboardLevel = Math.max(0, Math.min(1, value))
         keyboardAbsorb = true
-        justSet.restart()
-        var pct = Math.round(value * 100)
+        keyboardSet.restart()
+        var pct = Math.round(keyboardLevel * 100)
         Quickshell.execDetached(["brightnessctl", "-d", keyboardDevice, "set", pct + "%"])
     }
 }
