@@ -30,7 +30,7 @@
   "barLength": 100,
   "edgeGap": 5,
   "controlCenter": true,
-  "hoverControl": true,
+  "hoverControl": false,
   "toastPosition": "top-right",
   "toastSeparate": true,
   "mediaPosition": "top",
